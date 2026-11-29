@@ -23,7 +23,7 @@ function loadTrend({ period = '3', start = '', end = '' } = {}) {
     require: name => name === 'react' ? {
       useState: initial => [index < states.length ? states[index++] : initial, () => {}],
       useEffect() {},
-    } : name === '@/lib/i18n/messages' ? { localizeMonthLabel: value => value } : name === '@/components/language' ? languageUi : name === '@/lib/supabaseClient' ? { supabase: {} } : name === 'recharts' ? {} : require(name),
+    } : name === '@/lib/i18n/messages' ? { localizeMonthLabel: value => value } : name === '@/components/language' ? languageUi : name === '@/components/filter-select' ? { default: () => null } : name === '@/lib/supabaseClient' ? { supabase: {} } : name === 'recharts' ? {} : require(name),
   });
   return exports;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import FilterSelect from '@/components/filter-select';
 import { Text, LanguageInput } from '@/components/language';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
@@ -414,15 +415,7 @@ export default function SalesPerformance() {
 
                   {/* Filter Tahun */}
                   {topClients.period === 'year' && (
-                    <select
-                      value={topClients.selectedYear}
-                      onChange={(e) => topClients.setSelectedYear(e.target.value)}
-                      className="bg-white text-[10px] lg:text-[9px] 2xl:text-[11px] font-bold text-slate-700 border border-[#D9E2EC] rounded-full px-3 py-1.5 lg:py-1 focus:outline-none shadow-2xs cursor-pointer hover:bg-[#C3C6D7] transition-colors"
-                    >
-                      {topClients.availableYears.map((y) => (
-                        <option key={y} value={y}>{y}</option>
-                      ))}
-                    </select>
+                    <FilterSelect label="Tahun Top Purchasing Clients" value={topClients.selectedYear} onChange={topClients.setSelectedYear} options={topClients.availableYears.map((year) => ({ value: year, label: year }))} wrapperClassName="text-[10px] lg:text-[9px] 2xl:text-[11px]" className="bg-white text-[10px] lg:text-[9px] 2xl:text-[11px] font-bold text-slate-700 border border-[#D9E2EC] rounded-full px-3 py-1.5 lg:py-1 shadow-2xs" />
                   )}
 
                   {/* Filter Bulan */}

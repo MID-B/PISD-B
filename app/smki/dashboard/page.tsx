@@ -1,6 +1,6 @@
 "use client";
 
-import { Text, LanguageInput } from '@/components/language';
+import { Text, LanguageInput, useUiText, getUiText } from '@/components/language';
 import { LanguageSwitcher } from '@/components/language';
 import React, { Suspense, useState, useEffect, useRef } from "react";
 import LogActivity from '@/app/smki/log-activity';
@@ -252,6 +252,7 @@ function GridIcon() {
 
 /* SMKI PAGE MAIN COMPONENT */
 function SmkiDashboard() {
+  const t = useUiText();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -391,7 +392,7 @@ function SmkiDashboard() {
         .maybeSingle();
 
       if (error || !userData || userData.is_active === false) {
-        alert("Akses ditolak. Halaman ini khusus untuk Tim IT / Security Admin.");
+        alert(getUiText("Akses ditolak. Halaman ini khusus untuk Tim IT / Security Admin."));
         router.push("/login");
         return;
       }
@@ -557,12 +558,12 @@ function SmkiDashboard() {
         .select('id');
 
       if (error) {
-        alert("Gagal memperbarui status keaktifan di database: " + error.message);
+        alert(getUiText("Gagal memperbarui status keaktifan di database: ") + error.message);
         return;
       }
 
       if (!data?.length) {
-        alert("Gagal memperbarui status: Akun tidak ditemukan atau dibatasi oleh policy database.");
+        alert(getUiText("Gagal memperbarui status: Akun tidak ditemukan atau dibatasi oleh policy database."));
         return;
       }
 
@@ -586,7 +587,7 @@ function SmkiDashboard() {
       setTimeout(() => setSuccessMessage(""), 5000);
 
     } catch (err) {
-      alert("Terjadi kesalahan sistem saat memperbarui status.");
+      alert(getUiText("Terjadi kesalahan sistem saat memperbarui status."));
     } finally {
       setStatusConfirmEmployee(null);
     }
@@ -607,17 +608,17 @@ function SmkiDashboard() {
 
       if (error) {
         if (error.code === "23503" || error.code === "23001") {
-          alert("Akun belum dapat dihapus karena masih digunakan oleh data lain, misalnya KPI, absensi, atau transaksi. Gunakan fitur nonaktifkan akun dan koordinasikan dengan pemilik data terkait.");
+          alert(getUiText("Akun belum dapat dihapus karena masih digunakan oleh data lain, misalnya KPI, absensi, atau transaksi. Gunakan fitur nonaktifkan akun dan koordinasikan dengan pemilik data terkait."));
         } else if (error.code === "42501") {
-          alert("Akses hapus akun ditolak oleh aturan database. Hubungi pengelola akses SMKI.");
+          alert(getUiText("Akses hapus akun ditolak oleh aturan database. Hubungi pengelola akses SMKI."));
         } else {
-          alert("Gagal menghapus karyawan dari database: " + error.message);
+          alert(getUiText("Gagal menghapus karyawan dari database: ") + error.message);
         }
         return;
       }
 
       if (data?.length !== 1 || data[0].id !== targetId) {
-        alert("Penghapusan belum terkonfirmasi. Akun mungkin tidak ditemukan atau akses hapus dibatasi oleh policy database. Daftar akun tidak diubah.");
+        alert(getUiText("Penghapusan belum terkonfirmasi. Akun mungkin tidak ditemukan atau akses hapus dibatasi oleh policy database. Daftar akun tidak diubah."));
         return;
       }
 
@@ -629,7 +630,7 @@ function SmkiDashboard() {
       setTimeout(() => setSuccessMessage(""), 5000);
 
     } catch (err) {
-      alert("Terjadi kesalahan sistem saat menghapus data.");
+      alert(getUiText("Terjadi kesalahan sistem saat menghapus data."));
     } finally {
       setDeleteConfirmEmployee(null);
     }
@@ -931,8 +932,8 @@ function SmkiDashboard() {
             <button
               type="button"
               onClick={() => setIsSidebarOpen((prev) => !prev)}
-              aria-label={isSidebarOpen ? "Tutup Sidebar" : "Buka Sidebar"}
-              title={isSidebarOpen ? "Tutup Sidebar" : "Buka Sidebar"}
+              aria-label={isSidebarOpen ? t("Tutup Sidebar") : t("Buka Sidebar")}
+              title={isSidebarOpen ? t("Tutup Sidebar") : t("Buka Sidebar")}
               style={{width: "34px", height: "34px", borderRadius: "8px", border: "none", background: "#3B6FF5", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0,
               }}
             >
@@ -948,7 +949,7 @@ function SmkiDashboard() {
 
             <span className="hidden sm:inline text-slate-200 text-base font-light">|</span>
 
-            <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs whitespace-nowrap">
+            <nav aria-label={t("Breadcrumb")} className="hidden sm:flex items-center gap-1.5 text-xs whitespace-nowrap">
               <span style={{ fontWeight: 600, color: "#334155", fontFamily: FONT_HEADING }}>
                 SMKI
               </span>
@@ -994,7 +995,7 @@ function SmkiDashboard() {
                       style={{ fontFamily: FONT_HEADING }}
                       className="text-[13px] font-extrabold uppercase tracking-wide text-[#064e3b]"
                     >
-                      SUCCEED
+                      <Text>Success</Text>
                     </div>
                     <p className="mt-1 mb-0 text-[13px] font-medium leading-snug text-[#047857]">
                       <Text dynamic>{successMessage}</Text>
@@ -1218,13 +1219,13 @@ function SmkiDashboard() {
                         </div>
 
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "12px" }}>
-                          <button onClick={() => handleOpenEdit(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title="Edit">
+                          <button onClick={() => handleOpenEdit(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title={t("Edit")}>
                             <EditIcon />
                           </button>
-                          <button onClick={() => handleOpenStatusConfirm(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title={employee.isActive ? "Deactivate" : "Activate"}>
+                          <button onClick={() => handleOpenStatusConfirm(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title={employee.isActive ? t("Deactivate") : t("Activate")}>
                             <DisableIcon active={employee.isActive} />
                           </button>
-                          <button onClick={() => handleOpenDeleteConfirm(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title="Delete Employee">
+                          <button onClick={() => handleOpenDeleteConfirm(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title={t("Delete Employee")}>
                             <DeleteIcon />
                           </button>
                         </div>
@@ -1244,8 +1245,8 @@ function SmkiDashboard() {
                 {/* KIRI: Page X of Y | per halaman [Custom Dropdown Rounded #D9E2EC] */}
                 <div className="flex flex-wrap items-center justify-center gap-2.5 text-[12px] text-slate-500 sm:justify-start">
                   <p role="status" className="m-0">
-                    Page{" "}
-                    <span className="font-bold text-slate-800">{currentPageNum}</span> of{" "}
+                    <Text>Page</Text>{" "}
+                    <span className="font-bold text-slate-800">{currentPageNum}</span>{" "}<Text>of</Text>{" "}
                     <span className="font-bold text-slate-800">{totalPages}</span>
                   </p>
 
@@ -1259,7 +1260,7 @@ function SmkiDashboard() {
                       type="button"
                       aria-haspopup="listbox"
                       aria-expanded={isPerPageOpen}
-                      aria-label="Jumlah baris per halaman"
+                      aria-label={t("Jumlah baris per halaman")}
                       onClick={() => setIsPerPageOpen((prev) => !prev)}
                       className={`flex h-8 sm:h-9 min-w-[68px] items-center justify-between gap-2 rounded-lg border px-3 text-[12px] font-semibold text-slate-700 outline-none transition-colors cursor-pointer ${
                         isPerPageOpen
@@ -1305,10 +1306,10 @@ function SmkiDashboard() {
                 </div>
 
                 {/* KANAN: Kapsul Navigasi Halaman (< 1 2 ... halaman terakhir >) */}
-                <nav aria-label="Pagination Account Maintains" className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl sm:rounded-full border border-slate-200 bg-white px-2 py-1 sm:px-2.5">
+                <nav aria-label={t("Pagination Account Maintains")} className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl sm:rounded-full border border-slate-200 bg-white px-2 py-1 sm:px-2.5">
                   <button
                     type="button"
-                    aria-label="Halaman sebelumnya"
+                    aria-label={t("Halaman sebelumnya")}
                     disabled={currentPageNum <= 1}
                     onClick={() => setCurrentPageNum((prev) => Math.max(1, prev - 1))}
                     className="flex h-7 w-7 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
@@ -1355,7 +1356,7 @@ function SmkiDashboard() {
 
                   <button
                     type="button"
-                    aria-label="Halaman berikutnya"
+                    aria-label={t("Halaman berikutnya")}
                     disabled={currentPageNum >= totalPages}
                     onClick={() => setCurrentPageNum((prev) => Math.min(totalPages, prev + 1))}
                     className="flex h-7 w-7 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"

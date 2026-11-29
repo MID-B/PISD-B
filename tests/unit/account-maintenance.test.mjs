@@ -5,6 +5,10 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 
 // Exercise the actual UI handler with a local mock. No database requests are made.
+const translations = {};
+runInNewContext(ts.transpileModule(readFileSync(new URL('../../lib/i18n/messages.ts', import.meta.url), 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, { exports: translations });
 const source = readFileSync(new URL('../../app/smki/dashboard/page.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('page.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 let handler;
@@ -38,11 +42,12 @@ async function attempt(result, { throws = false } = {}) {
   };
   const context = {
     deleteConfirmEmployee: target,
+    getUiText: message => message,
     supabase: { from(table) { assert.equal(table, 'b2_register'); return query; } },
     alert: (message) => state.alerts.push(message),
     trackActivity: (...args) => state.logs.push(args),
     setEmployees: (update) => { state.employees = update(state.employees); },
-    setSuccessMessage: (message) => state.messages.push(message),
+    setSuccessMessage: (message) => state.messages.push(translations.translateUi(message, 'id') ?? message),
     setDeleteConfirmEmployee: (value) => { state.closed = value === null; },
     setTimeout() {},
   };

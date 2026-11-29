@@ -16,6 +16,10 @@ function subscribeLanguage(listener: () => void) {
 function storedLanguage(): Language {
   try { const language = localStorage.getItem(LANGUAGE_KEY); return isLanguage(language) ? language : memoryLanguage; } catch { return memoryLanguage; }
 }
+// Read the current preference for event-handler notifications without changing auth effects.
+export function getUiText(text: string): string {
+  return translateUi(text, storedLanguage()) ?? text;
+}
 function setLanguage(next: Language) {
   resumeTranslation();
   memoryLanguage = next;

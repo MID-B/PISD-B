@@ -5,6 +5,186 @@
   --font-heading: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Keep MID overviews within the desktop viewport. Detail tables retain their
+   existing scrollable layout when opened; font sizes and chart types stay intact. */
+@media (min-width: 1024px) {
+  .mid-viewport-main {
+    overflow: hidden;
+  }
+
+  .mid-viewport-page {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mid-viewport-page > * {
+    margin-block: 0;
+  }
+
+  .mid-viewport-page > [role='alert'] {
+    flex-shrink: 0;
+  }
+
+  .mid-viewport-page > .mid-sales-overview,
+  .mid-viewport-page > .mid-issue-overview {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    gap: 8px;
+  }
+
+  .mid-viewport-page .mid-sales-overview > *,
+  .mid-viewport-page .mid-issue-overview > * {
+    min-height: 0;
+    margin-block: 0;
+  }
+
+  .mid-viewport-page > .mid-sales-overview {
+    grid-template-rows: auto minmax(0, 1.25fr) minmax(196px, 1fr);
+  }
+
+  .mid-viewport-page > .mid-issue-overview {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .mid-viewport-page .mid-summary-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mid-viewport-page .mid-issue-overview .mid-summary-cards {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .mid-viewport-page .mid-summary-cards > div {
+    padding: 8px 10px;
+  }
+
+  .mid-viewport-page .mid-sales-charts,
+  .mid-viewport-page .mid-sales-bottom,
+  .mid-viewport-page .mid-issue-charts {
+    min-height: 0;
+    gap: 8px;
+  }
+
+  .mid-viewport-page .mid-issue-charts {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .mid-viewport-page .mid-sales-charts > *,
+  .mid-viewport-page .mid-sales-bottom > *,
+  .mid-viewport-page .mid-issue-charts > * {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    padding: 10px 12px;
+  }
+
+  .mid-viewport-page .mid-trend-plot {
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0%;
+    margin-block: 4px;
+  }
+
+  .mid-viewport-page .mid-margin-body,
+  .mid-viewport-page .mid-margin-gauge {
+    min-height: 0;
+    flex: 1 1 0%;
+  }
+
+  .mid-viewport-page .mid-margin-body {
+    padding-block: 4px;
+    gap: 4px;
+  }
+
+  .mid-viewport-page .mid-margin-gauge {
+    height: auto;
+  }
+
+  .mid-viewport-page .mid-margin-body > p {
+    flex-shrink: 0;
+  }
+
+  .mid-viewport-page .mid-bottom-list {
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .mid-viewport-page .mid-bottom-list > li {
+    min-height: 0;
+    margin-block: 0;
+  }
+
+  .mid-viewport-page [aria-labelledby='aging-title'] .mid-bottom-list {
+    gap: 0;
+  }
+
+  .mid-viewport-page .mid-bottom-list > li > div {
+    height: 100%;
+    max-height: 24px;
+    min-height: 0;
+  }
+
+  .mid-viewport-page .mid-bottom-list > li > span:first-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .mid-viewport-page .mid-issue-filters {
+    gap: 8px 12px;
+    padding: 8px 12px;
+  }
+
+  .mid-viewport-page .mid-department-chart,
+  .mid-viewport-page .mid-aging-chart,
+  .mid-viewport-page .mid-priority-chart,
+  .mid-viewport-page .mid-due-chart {
+    min-height: 0;
+    flex: 1 1 0%;
+    padding-block: 4px;
+  }
+
+  .mid-viewport-page .mid-department-chart {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  .mid-viewport-page .mid-department-chart > svg {
+    width: auto;
+    max-width: 50%;
+    height: 100%;
+    max-height: 192px;
+    min-height: 0;
+    flex-shrink: 1;
+  }
+
+  .mid-viewport-page .mid-priority-chart ul {
+    display: grid;
+    flex: 1;
+    grid-auto-rows: minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    min-height: 0;
+  }
+
+  .mid-viewport-page .mid-priority-chart li {
+    margin-block: 0;
+  }
+
+  .mid-viewport-page .mid-due-chart {
+    gap: 8px;
+  }
+}
+
 @layer base {
   body {
     font-family: var(--font-inter), sans-serif;

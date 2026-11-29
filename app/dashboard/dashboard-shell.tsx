@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 type DashboardShellProps = {
   activePage: 'dashboard' | 'sales-performance' | 'issue-board';
   headerActions?: ReactNode;
+  fitViewport?: boolean;
   children: ReactNode;
 };
 
@@ -124,7 +125,7 @@ const breadcrumbLabels: Record<DashboardShellProps['activePage'], string> = {
   'issue-board': 'Issue Board',
 };
 
-export default function DashboardShell({ activePage, headerActions, children }: DashboardShellProps) {
+export default function DashboardShell({ activePage, headerActions, children, fitViewport = false }: DashboardShellProps) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
@@ -513,7 +514,7 @@ export default function DashboardShell({ activePage, headerActions, children }: 
           className={`min-h-0 flex-1 bg-[#f1f3fc] box-border ${
             activePage === "dashboard"
               ? "overflow-y-auto lg:overflow-hidden p-2"
-              : "overflow-y-auto p-3 sm:p-6"
+              : fitViewport ? "mid-viewport-main overflow-y-auto p-3" : "overflow-y-auto p-3"
           }`}
         >
           {children}

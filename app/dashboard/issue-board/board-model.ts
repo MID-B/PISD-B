@@ -21,7 +21,10 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta'
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', year: 'numeric', month: 'short', day: '2-digit' });
 const timeFormatter = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-export const normalizeStatus = (value: string | null) => value?.trim().toUpperCase().replace(/[_\s]+/g, ' ') || '';
+export function normalizeStatus(value: string | null) {
+  const status = value?.trim().toUpperCase().replace(/[_\s]+/g, ' ') || '';
+  return status === 'TODO' ? 'TO DO' : status;
+}
 export const sourceKey = (value: string | null) => value?.trim().toUpperCase() || 'UNKNOWN';
 export function sourceColor(value: string | null) {
   const source = sourceKey(value);

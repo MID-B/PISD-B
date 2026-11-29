@@ -13,7 +13,8 @@ export function matchesOutstandingSearch(row: Pick<OutstandingRow, 'job_number' 
   if (Number.isFinite(date.getTime())) {
     const [year, month, day] = row.due_date.split('-');
     dates.push(`${day}/${month}/${year}`, `${Number(day)}/${Number(month)}/${year}`,
-      date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }));
+      date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }),
+      date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }));
   }
   const normalizeDate = (value: string) => normalize(value).replace(/[./-]/g, ' ').replace(/\b0+(?=\d)/g, '').replace(/\s+/g, ' ').trim();
   const dateTerm = normalizeDate(term);
@@ -64,10 +65,10 @@ export function summarizeSales(reports: Report[], rows: OutstandingRow[]) {
   };
 }
 
-export function compactRupiah(value: number | null) {
+export function compactRupiah(value: number | null, language: 'id' | 'en' = 'id') {
   if (value === null) return '—';
   const amount = Math.abs(value);
   const divisor = amount >= 1_000_000_000 ? 1_000_000_000 : amount >= 1_000_000 ? 1_000_000 : 1;
-  const suffix = divisor === 1_000_000_000 ? ' M' : divisor === 1_000_000 ? ' jt' : '';
-  return `Rp ${(value / divisor).toLocaleString('id-ID', { maximumFractionDigits: divisor === 1 ? 2 : 1 })}${suffix}`;
+  const suffix = divisor === 1_000_000_000 ? (language === 'id' ? ' M' : ' bn') : divisor === 1_000_000 ? (language === 'id' ? ' jt' : ' m') : '';
+  return `Rp ${(value / divisor).toLocaleString(language === 'id' ? 'id-ID' : 'en-GB', { maximumFractionDigits: divisor === 1 ? 2 : 1 })}${suffix}`;
 }
