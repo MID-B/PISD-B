@@ -9,7 +9,7 @@ import { trackActivityAndWait } from '@/query/activity';
 import { useRouter } from 'next/navigation';
 
 type DashboardShellProps = {
-  activePage: 'dashboard' | 'sales-performance' | 'issue-board';
+  activePage: 'dashboard' | 'sales-performance' | 'issue-board' | 'profile';
   headerActions?: ReactNode;
   fitViewport?: boolean;
   children: ReactNode;
@@ -123,6 +123,7 @@ const breadcrumbLabels: Record<DashboardShellProps['activePage'], string> = {
   dashboard: 'Dashboard',
   'sales-performance': 'Sales Performance',
   'issue-board': 'Issue Board',
+  profile: 'Profil pengguna',
 };
 
 export default function DashboardShell({ activePage, headerActions, children, fitViewport = false }: DashboardShellProps) {
@@ -493,7 +494,7 @@ export default function DashboardShell({ activePage, headerActions, children, fi
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             {headerActions}
             <LanguageSwitcher />
-            <div className="flex items-center gap-2" aria-label={`Profil: ${profile.name}, ${profile.position}`} aria-live="polite">
+            <Link href="/profile" className="flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-blue-500" aria-label={`Buka profil: ${profile.name}`} aria-live="polite">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-green-200 text-xs font-extrabold text-green-800">
                 {initials}
               </div>
@@ -505,7 +506,7 @@ export default function DashboardShell({ activePage, headerActions, children, fi
                   <Text dynamic>{profile.position}</Text>
                 </div>
               </div>
-            </div>
+            </Link>
           </div>
         </header>
 

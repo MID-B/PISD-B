@@ -2,6 +2,7 @@
 
 import { Text, LanguageInput, useUiText, getUiText } from '@/components/language';
 import { LanguageSwitcher } from '@/components/language';
+import ProfileContent from '@/components/profile/ProfileContent';
 import React, { Suspense, useState, useEffect, useRef } from "react";
 import LogActivity from '@/app/smki/log-activity';
 import HistoryPagination from '@/components/history-pagination';
@@ -274,7 +275,7 @@ function SmkiDashboard() {
   const [isSmkiOpen, setIsSmkiOpen] = useState<boolean>(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const requestedTab = searchParams.get("tab");
-  const activeTab = requestedTab === "log-activity" || requestedTab === "log-login"
+  const activeTab = requestedTab === "profile" ? "profile" : requestedTab === "log-activity" || requestedTab === "log-login"
     ? "log-activity" : "account-maintains";
   const [currentUserFullName, setCurrentUserFullName] = useState<string>("Loading...");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -955,14 +956,14 @@ function SmkiDashboard() {
               </span>
               <span style={{ color: "#94a3b8", fontWeight: 600 }}>/</span>
               <span style={{ fontWeight: 600, color: "#334155", fontFamily: FONT_HEADING }}>
-                <Text dynamic>{activeTab === "log-activity" ? "Log Activity" : "Account Maintains"}</Text>
+                <Text dynamic>{activeTab === "profile" ? "Profil pengguna" : activeTab === "log-activity" ? "Log Activity" : "Account Maintains"}</Text>
               </span>
             </nav>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <LanguageSwitcher />
-            <div className="flex items-center gap-2">
+            <button type="button" onClick={() => router.push('/smki/dashboard?tab=profile')} className="flex items-center gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-blue-500" aria-label="Buka profil pengguna">
               <div
                 style={{ fontFamily: FONT_HEADING }}
                 className="w-7 h-7 rounded-full bg-green-200 text-green-800 flex items-center justify-center text-xs font-extrabold shrink-0"
@@ -975,11 +976,11 @@ function SmkiDashboard() {
                 </div>
                 <div className="hidden md:block text-[9px] text-slate-500"><Text>Information Technology</Text></div>
               </div>
-            </div>
+            </button>
           </div>
         </header>
 
-        <LogActivity active={activeTab === 'log-activity'} />
+        {activeTab === 'profile' ? <ProfileContent /> : <LogActivity active={activeTab === 'log-activity'} />}
         {activeTab === "account-maintains" && (
           <div className="flex-1 overflow-y-auto box-border p-3 sm:p-4 lg:px-6 lg:py-5">
 
