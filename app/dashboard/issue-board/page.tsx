@@ -4,7 +4,6 @@ import { DateText, Text, LanguageInput, useLanguage, useUiText } from '@/compone
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CalendarDays, Clock3, Search, RotateCcw, Table2, X } from 'lucide-react';
 import HistoryPagination from '@/components/history-pagination';
-import PageSizeSelect from '@/components/page-size-select';
 import FilterSelect from '@/components/filter-select';
 import DashboardShell from '../dashboard-shell';
 import styles from './scrollbar.module.css';
@@ -199,7 +198,16 @@ export default function IssueBoardPage() {
           return <tr key={`${issue.source}:${issue.reference_code}:${offset + index}`} onClick={() => setSelectedIssue(issue)} className="cursor-pointer hover:bg-slate-50/50 focus-within:bg-slate-50/50"><th scope="row" className="whitespace-nowrap px-3 py-3 font-semibold text-blue-700"><button type="button" aria-haspopup="dialog" aria-label={`Lihat detail ${issue.reference_code || 'issue'}`} onClick={(event) => { event.stopPropagation(); setSelectedIssue(issue); }} className="cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">{issue.reference_code || '-'}</button></th><td className="whitespace-nowrap px-3 py-3"><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: sourceColor(issue.source) }} />{issue.source || '-'}</span></td><td className="min-w-[240px] max-w-[360px] break-words px-3 py-3"><Text dynamic protect={[issue.pic_name ?? ""]}>{issue.issue || '-'}</Text></td><td className="whitespace-nowrap px-3 py-3">{issue.pic_name || issue.pic_id || '-'}</td><td className="whitespace-nowrap px-3 py-3"><DateText value={issue.date} time /></td><td className="whitespace-nowrap px-3 py-3"><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-sm" style={{ backgroundColor: priority.color }} /><Text dynamic>{priority.label}</Text></span></td><td className="whitespace-nowrap px-3 py-3"><DateText value={issue.due_date} />{overdue && <span className="mt-1 block text-xs text-rose-500"><Text>Overdue</Text></span>}</td><td className="whitespace-nowrap px-3 py-3"><span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold" style={{ color: status.color, backgroundColor: status.background, borderColor: `${status.color}40` }}><span aria-hidden="true" className="h-1 w-1 rounded-full bg-current" /><Text dynamic>{status.label}</Text></span></td></tr>;
         })}</tbody></table></div>
         </div>
-        {ready && <footer className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"><div className="flex flex-wrap items-center gap-2.5 text-[12px] text-slate-500"><p role="status" className="m-0"><Text>Page</Text>{' '}<span className="font-bold text-slate-800">{page}</span>{' '}<Text>of</Text>{' '}<span className="font-bold text-slate-800">{totalPages}</span></p><PageSizeSelect value={pageSize} onChange={(size) => { setPageSize(size); setRequestedPage(1); }} /></div><HistoryPagination label="Pagination Issue Board" page={page} totalPages={totalPages} onChange={setRequestedPage} /></footer>}
+        {ready && <footer className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <HistoryPagination
+            total={tableRows.length}
+            page={page}
+            perPage={pageSize}
+            itemLabel="issues"
+            onPageChange={setRequestedPage}
+            onPerPageChange={(size) => { setPageSize(size); setRequestedPage(1); }}
+          />
+        </footer>}
       </section>}
     </div>
 

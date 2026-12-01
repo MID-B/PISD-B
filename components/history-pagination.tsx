@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { Text } from "@/components/language";
+import { Text, useUiText } from "@/components/language";
 
 interface HistoryPaginationProps {
   total: number;
@@ -27,6 +27,7 @@ export default function HistoryPagination({
   itemLabel = "items",
   className = "",
 }: HistoryPaginationProps) {
+  const t = useUiText();
   const [isPerPageOpen, setIsPerPageOpen] = useState(false);
   const [activeEllipsis, setActiveEllipsis] = useState<"ellipsis-left" | "ellipsis-right" | null>(null);
   const [jumpInput, setJumpInput] = useState("");
@@ -96,7 +97,7 @@ export default function HistoryPagination({
       {/* Kiri: Showing X–Y of Z & Per Page Selector */}
       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 text-[12px] text-slate-500">
         <div>
-          <Text>Showing</Text>{" "}
+          <Text>Menampilkan</Text>{" "}
           <strong className="font-bold text-slate-800">
             {from}–{to}
           </strong>{" "}
@@ -107,13 +108,13 @@ export default function HistoryPagination({
           <div className="flex items-center gap-2">
             <span className="text-slate-300" aria-hidden="true">|</span>
             <span className="text-[12px] font-medium text-slate-600">
-              <Text>Per Page</Text>
+              <Text>per halaman</Text>
             </span>
             <div className="relative" ref={perPageRef}>
               <button
                 type="button"
                 onClick={() => setIsPerPageOpen((prev) => !prev)}
-                aria-label="Items per page"
+                aria-label={t("Jumlah baris per halaman")}
                 aria-expanded={isPerPageOpen}
                 aria-haspopup="listbox"
                 className="h-8 bg-white border border-slate-200 rounded-xl px-2.5 text-xs font-medium text-slate-700 flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors hover:bg-slate-50 whitespace-nowrap"
@@ -128,7 +129,7 @@ export default function HistoryPagination({
               {isPerPageOpen && (
                 <div
                   role="listbox"
-                  aria-label="Items per page"
+                  aria-label={t("Jumlah baris per halaman")}
                   className="absolute bottom-full left-0 mb-1.5 w-24 bg-white border border-slate-200 rounded-xl shadow-lg z-30 p-1.5"
                 >
                   {perPageOptions.map((opt) => (
@@ -161,13 +162,13 @@ export default function HistoryPagination({
       {/* Kanan: Kapsul Navigasi Halaman */}
       <nav
         className="relative flex max-w-full flex-wrap items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 shadow-2xs"
-        aria-label="Page navigation"
+        aria-label={t("Halaman")}
       >
         <button
           type="button"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          aria-label="Previous page"
+          aria-label={t("Halaman sebelumnya")}
           className="grid size-6 place-items-center rounded-md text-[#1565d8] hover:bg-slate-50 disabled:text-slate-300 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -251,7 +252,7 @@ export default function HistoryPagination({
           type="button"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          aria-label="Next page"
+          aria-label={t("Halaman berikutnya")}
           className="grid size-6 place-items-center rounded-md text-[#1565d8] hover:bg-slate-50 disabled:text-slate-300 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
           <ChevronRight className="h-4 w-4" />

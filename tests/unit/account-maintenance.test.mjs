@@ -9,7 +9,7 @@ const translations = {};
 runInNewContext(ts.transpileModule(readFileSync(new URL('../../lib/i18n/messages.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, { exports: translations });
-const source = readFileSync(new URL('../../app/smki/dashboard/page.tsx', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../app/smki/account-maintain/page.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('page.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 let handler;
 function visit(node) {
@@ -47,7 +47,7 @@ async function attempt(result, { throws = false } = {}) {
     alert: (message) => state.alerts.push(message),
     trackActivity: (...args) => state.logs.push(args),
     setEmployees: (update) => { state.employees = update(state.employees); },
-    setSuccessMessage: (message) => state.messages.push(translations.translateUi(message, 'id') ?? message),
+    notifySuccess: (message) => state.messages.push(translations.translateUi(message, 'id') ?? message),
     setDeleteConfirmEmployee: (value) => { state.closed = value === null; },
     setTimeout() {},
   };

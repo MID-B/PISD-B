@@ -232,7 +232,7 @@ function AccountMaintainInner() {
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
-  const [openEditDropdown, setOpenEditDropdown] = useState<
+  const [, setOpenEditDropdown] = useState<
     "employmentStatus" | "department" | "position" | null
   >(null);
   const editDropdownsRef = useRef<HTMLDivElement>(null);
@@ -264,9 +264,10 @@ function AccountMaintainInner() {
   };
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth >= 768) {
-      setIsSidebarOpen(true);
-    }
+    const frame = window.requestAnimationFrame(() => {
+      if (window.innerWidth >= 768) setIsSidebarOpen(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -294,7 +295,7 @@ function AccountMaintainInner() {
     if (error || !data) return;
 
     setEmployees(
-      data.map((item: any) => {
+      data.map((item) => {
         const name = item.full_name || "Karyawan";
         return {
           id: item.id || item.employee_id,
@@ -499,7 +500,13 @@ function AccountMaintainInner() {
         .select("id");
 
       if (error) {
-        alert(getUiText("Gagal menghapus karyawan dari database: ") + error.message);
+        if (error.code === "23503" || error.code === "23001") {
+          alert(getUiText("Akun belum dapat dihapus karena masih digunakan oleh data lain, misalnya KPI, absensi, atau transaksi. Gunakan fitur nonaktifkan akun dan koordinasikan dengan pemilik data terkait."));
+        } else if (error.code === "42501") {
+          alert(getUiText("Akses hapus akun ditolak oleh aturan database. Hubungi pengelola akses SMKI."));
+        } else {
+          alert(getUiText("Gagal menghapus karyawan dari database: ") + error.message);
+        }
         return;
       }
       if (data?.length !== 1 || data[0].id !== targetId) {
@@ -588,7 +595,7 @@ function AccountMaintainInner() {
     }
 
     try {
-      const updateData: Record<string, any> = {
+      const updateData: Record<string, string> = {
         full_name: editForm.name.trim(),
         email: editForm.email.trim(),
         phone: editForm.phone.trim(),
@@ -910,7 +917,7 @@ function AccountMaintainInner() {
               <div className="w-full overflow-x-auto rounded-t-[6px]">
                 <div style={{ minWidth: "760px" }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1.3fr 1.1fr 1.1fr 0.8fr", alignItems: "center", padding: "10px 16px", background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700, fontFamily: FONT_HEADING, letterSpacing: "0.5px", borderBottom: "1px solid #e2e8f0" }}>
-                    <div><Text>EMPLOYEE'S NAME</Text></div>
+                    <div><Text>{"EMPLOYEE'S NAME"}</Text></div>
                     <div><Text>E-MAIL</Text></div>
                     <div><Text>DEPARTMENT</Text></div>
                     <div><Text>POSITION</Text></div>

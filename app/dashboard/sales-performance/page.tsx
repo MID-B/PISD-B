@@ -4,7 +4,6 @@ import { Text, LanguageInput, useLanguage, useUiText } from '@/components/langua
 import { useEffect, useRef, useState } from 'react';
 import { Table2, Search, X } from 'lucide-react';
 import HistoryPagination from '@/components/history-pagination';
-import PageSizeSelect from '@/components/page-size-select';
 import DashboardShell from '../dashboard-shell';
 import { OutstandingPaymentsTable, useOutstandingPayments, type OutstandingSort, type OutstandingSortColumn } from '../outstanding-payments';
 import SalesPerformanceTrend, { useSalesPerformanceTrend } from '../sales-performance-trend';
@@ -146,11 +145,15 @@ export default function SalesPerformance() {
           </div>
           {!tableLoading && !tableError && filteredRows.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2.5 text-[12px] text-slate-500">
-                <p role="status" className="m-0"><Text>Page</Text>{' '}<span className="font-bold text-slate-800">{page}</span>{' '}<Text>of</Text>{' '}<span className="font-bold text-slate-800">{totalPages}</span></p>
-                <PageSizeSelect value={pageSize} onChange={(size) => { setPageSize(size); setCurrentPage(1); }} />
-              </div>
-              <HistoryPagination label="Pagination Outstanding Payments" page={page} totalPages={totalPages} onChange={setCurrentPage} />
+              <HistoryPagination
+                total={filteredRows.length}
+                page={page}
+                perPage={pageSize}
+                itemLabel="records"
+                onPageChange={setCurrentPage}
+                onPerPageChange={(size) => { setPageSize(size); setCurrentPage(1); }}
+                className="w-full"
+              />
             </div>
           )}
         {tableError && <button type="button" onClick={() => { setCurrentPage(1); retry(); }} className="mt-4 text-sm text-blue-600 cursor-pointer"><Text>Coba lagi</Text></button>}
