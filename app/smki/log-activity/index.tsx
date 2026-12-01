@@ -22,6 +22,7 @@ const DEPARTMENTS = [
 ];
 type HistoryTab = 'activity' | 'login';
 const ACTIVITY_PAGE_SIZE = 10;
+const LOGIN_PAGE_SIZE = 10;
 
 function Status({ online, isActive }: { online: boolean; isActive: boolean }) {
   const textColor = !isActive ? 'text-red-600' : online ? 'text-emerald-600' : 'text-slate-500';
@@ -113,7 +114,7 @@ export default function LogActivity({ active }: { active: boolean }) {
   const selected = accounts.find((account) => account.id === selectedId);
   const latestSession = selected?.sessions[0];
   const activityPage = detailPage(selected?.activities ?? [], requestedPage, ACTIVITY_PAGE_SIZE);
-  const loginPage = detailPage(selected?.sessions ?? [], requestedPage);
+  const loginPage = detailPage(selected?.sessions ?? [], requestedPage, LOGIN_PAGE_SIZE);
   const currentPage = tab === 'activity' ? activityPage : loginPage;
   const total = tab === 'activity' ? selected?.activities.length ?? 0 : selected?.sessions.length ?? 0;
   const matchCount = !selected || !date ? 0 : tab === 'activity'
@@ -126,7 +127,7 @@ export default function LogActivity({ active }: { active: boolean }) {
       && account.sessions.some((session) => sessionMatchesDate(session, date)));
     setTab(showLogin ? 'login' : 'activity');
     setRequestedPage(!date ? 1 : showLogin
-      ? firstMatchingPage(account.sessions, (session) => sessionMatchesDate(session, date))
+      ? firstMatchingPage(account.sessions, (session) => sessionMatchesDate(session, date), LOGIN_PAGE_SIZE)
       : firstMatchingPage(account.activities, activityMatch, ACTIVITY_PAGE_SIZE));
     setSelectedId(account.id);
   }
@@ -135,7 +136,7 @@ export default function LogActivity({ active }: { active: boolean }) {
     if (!selected || !date) { setRequestedPage(1); return; }
     setRequestedPage(next === 'activity'
       ? firstMatchingPage(selected.activities, (activity) => jakartaDay(activity.created_at) === date, ACTIVITY_PAGE_SIZE)
-      : firstMatchingPage(selected.sessions, (session) => sessionMatchesDate(session, date)));
+      : firstMatchingPage(selected.sessions, (session) => sessionMatchesDate(session, date), LOGIN_PAGE_SIZE));
   }
 
   return (
