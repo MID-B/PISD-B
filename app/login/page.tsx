@@ -9,6 +9,16 @@ import { getLoginDestination } from '@/lib/loginDestination';
 import { recordLogin } from '@/query/tracklog';
 import { trackActivity } from '@/query/activity';
 
+function getJakartaDateString(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
 
 function LoginContent() {
   const router = useRouter();
@@ -193,6 +203,7 @@ function LoginContent() {
       }
 
       setLoginAttempts(0);
+      localStorage.setItem('last_login_date', getJakartaDateString());
       sessionStorage.setItem('tab-auth', 'true');
       trackActivity('Login', 'Berhasil login ke aplikasi.');
       setSuccessMessage(`Login berhasil! Selamat datang, ${profileData.full_name || 'User'}. Mengalihkan...`);

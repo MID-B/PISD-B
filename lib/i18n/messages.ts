@@ -287,6 +287,9 @@ const pairs: [string, string][] = [
   ['Terverifikasi', 'Verified'],
   ['Masukkan nama lengkap Anda', 'Enter your full name'], ['Min. 8 karakter (huruf, angka, simbol)', 'Min. 8 chars (letters, numbers, symbols)'],
   ['Maks. 12 digit (contoh: 08123456789)', 'Max. 12 digits (e.g. 08123456789)'],
+  ['Pelanggan aktif', 'Active customers'], ['Status tugas selesai', 'Completed tasks'], ['Akumulasi laba', 'Accumulated profit'], ['Tagihan belum terbayar', 'Unpaid balance'], 
+  ['Status Pembayaran Terlambat', 'Status Overdue Payment'], ['Jumlah pembayaran terlambat dan berisiko tinggi', 'Count of late and high-risk payments'], ['High Risk', 'Risiko Tinggi'], 
+  ['Posisi berstatus active', 'Active positions'], ['Definisi KPI terdaftar', 'Registered KPI definitions'], ['Isu', 'Issues']
 ];
 
 const key = (text: string) => text.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
