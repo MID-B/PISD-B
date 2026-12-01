@@ -588,15 +588,15 @@ export default function DashboardShell({
               |
             </span>
 
-            {/* Mobile compact breadcrumb: current page only */}
-            <span className="sm:hidden truncate text-[13px] font-semibold text-[#1565d8]">
+            {/* Compact breadcrumb (HP & Tablet saat ruang sempit): tampilkan nama halaman aktif saja */}
+            <span className="lg:hidden truncate text-[13px] font-semibold text-[#1565d8]">
               <Text dynamic>{breadcrumbs[breadcrumbs.length - 1]}</Text>
             </span>
 
-            {/* Desktop/Tablet full breadcrumb path */}
+            {/* Full breadcrumb path (Layar lebar ≥ 1024px): satu baris rapi tanpa wrap */}
             <nav
               aria-label="Breadcrumb"
-              className="hidden sm:flex min-w-0 flex-wrap items-center text-[13px] font-medium leading-none"
+              className="hidden lg:flex min-w-0 flex-nowrap items-center overflow-hidden text-[13px] font-medium whitespace-nowrap"
             >
               {breadcrumbs.map((label, index) => {
                 const isLast = index === breadcrumbs.length - 1;
@@ -604,7 +604,7 @@ export default function DashboardShell({
                   index === 0 ? (
                     <Link
                       href="/dashboard"
-                      className={`truncate max-w-[160px] md:max-w-none no-underline transition-colors ${
+                      className={`truncate no-underline transition-colors ${
                         isLast
                           ? 'font-semibold text-[#1565d8]'
                           : 'text-slate-600 hover:text-slate-900'
@@ -614,7 +614,7 @@ export default function DashboardShell({
                     </Link>
                   ) : (
                     <span
-                      className={`truncate max-w-[160px] md:max-w-none ${
+                      className={`truncate ${
                         isLast ? 'font-semibold text-[#1565d8]' : 'text-slate-600'
                       }`}
                     >
@@ -623,7 +623,10 @@ export default function DashboardShell({
                   );
 
                 return (
-                  <span key={`${label}-${index}`} className="flex items-center">
+                  <span
+                    key={`${label}-${index}`}
+                    className={`flex items-center ${isLast ? 'min-w-0' : 'shrink-0'}`}
+                  >
                     {index > 0 && (
                       <span className="text-slate-400 mx-1.5 text-xs select-none">/</span>
                     )}
@@ -678,7 +681,7 @@ export default function DashboardShell({
         <main
           className={`min-h-0 flex-1 bg-[#f1f3fc] box-border ${
             activePage === 'dashboard'
-              ? 'overflow-y-auto lg:overflow-hidden p-2'
+              ? 'overflow-y-auto p-2'
               : fitViewport
                 ? 'mid-viewport-main overflow-y-auto p-3'
                 : 'overflow-y-auto p-3'

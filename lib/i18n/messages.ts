@@ -289,7 +289,12 @@ const pairs: [string, string][] = [
   ['Maks. 12 digit (contoh: 08123456789)', 'Max. 12 digits (e.g. 08123456789)'],
   ['Pelanggan aktif', 'Active customers'], ['Status tugas selesai', 'Completed tasks'], ['Akumulasi laba', 'Accumulated profit'], ['Tagihan belum terbayar', 'Unpaid balance'], 
   ['Status Pembayaran Terlambat', 'Status Overdue Payment'], ['Jumlah pembayaran terlambat dan berisiko tinggi', 'Count of late and high-risk payments'], ['High Risk', 'Risiko Tinggi'], 
-  ['Posisi berstatus active', 'Active positions'], ['Definisi KPI terdaftar', 'Registered KPI definitions'], ['Isu', 'Issues']
+  ['Posisi berstatus active', 'Active positions'], ['Definisi KPI terdaftar', 'Registered KPI definitions'], ['Isu', 'Issues'], 
+  ["Pilih karyawan baru pada masing-masing kartu departemen untuk melengkapi profil dan mengaktifkan akun.", "Select a new employee on each department card to complete their profile and activate the account."],
+  ["ANTREAN KARYAWAN BARU DARI HRMS", "NEW EMPLOYEE QUEUE FROM HRMS"], ["Dashboard SMKI — Aktivasi Akun Karyawan", "ISMS Dashboard — Employee Account Activation"],
+  ["Tarik Data Baru HRMS", "Fetch New HRMS Data"], ["Tidak ada antrean karyawan baru di departemen ini.", "There are no new employees in the queue for this department."],
+  ["Riwayat Pembuatan Akun", "Account Creation History"], ["Cari nama, ID, email...", "Search name, ID, email..."], ["Menunggu", "Pending"],
+  ["Total Akun", "Total Accounts"], ["ID KARYAWAN", "EMPLOYEE ID"], ["NAMA LENGKAP", "FULL NAME"], ["DEPARTEMEN", "DEPARTMENT"], ["POSISI", "POSITION"], ["EMAIL", "EMAIL"], ["STATUS", "STATUS"], ["DIBUAT", "CREATED AT"],
 ];
 
 const key = (text: string) => text.replace(/\s+/g, ' ').trim().toLocaleLowerCase();

@@ -176,22 +176,21 @@ export default function LogActivity({ active }: { active: boolean }) {
       </div>
       
       {!loading && (
-      <footer className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-        {/* KIRI: Page X of Y | per halaman [Dropdown] */}
-        <div className="flex flex-wrap items-center gap-2.5 text-[12px] text-slate-500">
-          <p role="status" className="m-0">
-            <Text>Page</Text>{" "}
-            <span className="font-bold text-slate-800">{accountPage}</span>{" "}
-            <Text>of</Text>{" "}
-            <span className="font-bold text-slate-800">{accountTotalPages}</span>
-          </p>
-
-          <PageSizeSelect value={Number(accountPageSize)} onChange={(size) => { setAccountPageSize(size); setRequestedAccountPage(1); }} />
+        <div className="mt-3 px-1">
+          <HistoryPagination
+            total={rows.length}
+            page={accountPage}
+            perPage={effectiveAccountPageSize}
+            perPageOptions={[10, 20, 50, 100, 150]}
+            itemLabel="accounts"
+            onPageChange={setRequestedAccountPage}
+            onPerPageChange={(size) => {
+              setAccountPageSize(size);
+              setRequestedAccountPage(1);
+            }}
+          />
         </div>
-
-        <HistoryPagination label="Pagination Log Activity" page={accountPage} totalPages={accountTotalPages} onChange={setRequestedAccountPage} />
-      </footer>
-    )}
+      )}
 
       <dialog ref={dialogRef} aria-label={selected ? `${t("Detail akun")} ${selected.name}` : t("Detail akun")} onClose={() => setSelectedId(null)} onClick={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -237,10 +236,15 @@ export default function LogActivity({ active }: { active: boolean }) {
                 }) : <tr><td colSpan={2} className="text-slate-500"><Text>Belum ada riwayat login.</Text></td></tr>}</tbody>
               </table>}
             </div>
-            <footer className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3">
-              <p role="status" className="text-[11px] text-slate-500"><Text>Menampilkan </Text>{currentPage.start}<Text>&ndash;</Text>{currentPage.end} <Text>dari </Text>{total} <Text dynamic>{tab === 'activity' ? 'aktivitas' : 'sesi login'}</Text></p>
-              <HistoryPagination page={currentPage.page} totalPages={currentPage.totalPages} onChange={setRequestedPage} />
-            </footer>
+            <div className="sticky bottom-0 z-10 shrink-0 border-t border-slate-200 bg-white px-4 py-3">
+              <HistoryPagination
+                total={total}
+                page={currentPage.page}
+                perPage={tab === 'activity' ? ACTIVITY_PAGE_SIZE : LOGIN_PAGE_SIZE}
+                itemLabel={tab === 'activity' ? 'activities' : 'login sessions'}
+                onPageChange={setRequestedPage}
+              />
+            </div>
           </section>
         </div>}
       </dialog>
