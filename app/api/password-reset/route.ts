@@ -6,10 +6,9 @@ export const runtime = 'nodejs';
 
 const EMAIL_REGEX = /^[^\s@]+@andima\.co\.id$/i;
 const PASSWORD_STRONG_REGEX = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]).+$/;
-// Match the more camera-tolerant HRMS attendance matcher. We still require
-// multiple supporting template samples (median of the nearest three), rather
-// than accepting a match from a single best descriptor.
-const FACE_MATCH_THRESHOLD = 0.66;
+// Use a more tolerant reset-password match while requiring several supporting
+// template samples and multiple live camera frames.
+const FACE_MATCH_THRESHOLD = 0.50;
 const TEMPLATE_TOP_MATCHES = 3;
 const USERS_PER_PAGE = 1000;
 const RESET_VERIFICATION_TTL_SECONDS = 5 * 60;
@@ -74,6 +73,10 @@ function verifyFaceVerificationToken(token: string) {
 }
 
 function withinRateLimit(request: Request, action: ResetAction) {
+  // Face scans can need repeated attempts while users adjust their pose or lighting.
+  // Keep the configured limits for the other reset actions, but do not rate-limit face verification.
+  if (action === 'verify-face') return true;
+
   const ip = getClientIp(request.headers) ?? 'unknown';
   const key = `${action}:${ip}`;
   const now = Date.now();

@@ -1,6 +1,6 @@
 'use client';
 
-import { Text } from '@/components/language';
+import { Text, useLanguage } from '@/components/language';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Ban, Camera, CameraOff, CheckCircle2, LoaderCircle } from 'lucide-react';
@@ -42,6 +42,17 @@ const challengeDetails: Record<ChallengeId, { label: string; helper: string }> =
   down: { label: 'Lihat bawah', helper: 'Turunkan kepala sedikit ke bawah.' },
   blink: { label: 'Kedip', helper: 'Kedipkan salah satu mata satu kali.' },
 };
+const challengeDetailsEnglish: Record<ChallengeId, { label: string; helper: string }> = {
+  left: { label: 'Turn left', helper: 'Turn your face slightly left.' },
+  right: { label: 'Turn right', helper: 'Turn your face slightly right.' },
+  up: { label: 'Look up', helper: 'Tilt your head slightly upward.' },
+  down: { label: 'Look down', helper: 'Tilt your head slightly downward.' },
+  blink: { label: 'Blink', helper: 'Blink one eye once.' },
+};
+
+function getChallengeDetails(challenge: ChallengeId, language: 'id' | 'en') {
+  return language === 'en' ? challengeDetailsEnglish[challenge] : challengeDetails[challenge];
+}
 
 function shuffleChallenges(): ChallengeId[] {
   const values: ChallengeId[] = ['left', 'right', 'up', 'down', 'blink'];
@@ -60,6 +71,7 @@ function isNumberArray(value: unknown): value is number[] {
 
 export default function FaceVerificationPage() {
   const router = useRouter();
+  const language = useLanguage();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const humanRef = useRef<HumanModel | null>(null);
@@ -190,7 +202,7 @@ export default function FaceVerificationPage() {
     const face = result.face[0];
     const gestures = result.gesture.map((entry) => String(entry.gesture));
     if (result.face.length !== 1 || !face) {
-      verificationEmbeddingsRef.current = [];
+      if (result.face.length > 1) verificationEmbeddingsRef.current = [];
       setFaceStatus(result.face.length > 1 ? 'Hanya satu wajah boleh terlihat.' : 'Posisikan satu wajah ke dalam bingkai kamera.');
       challengeStartedAtRef.current = null;
       challengeFramesRef.current = 0;
@@ -198,15 +210,15 @@ export default function FaceVerificationPage() {
     }
 
     const confidence = Math.round((face.faceScore ?? face.boxScore ?? 0) * 100);
-    if (confidence < 60) {
-      verificationEmbeddingsRef.current = [];
+    // Match HRMS attendance: allow liveness motion to be detected at 50%
+    // confidence. Identity embeddings still require 60% confidence below.
+    if (confidence < 50) {
       setFaceStatus('Pencahayaan atau fokus kamera belum cukup jelas.');
       challengeStartedAtRef.current = null;
       challengeFramesRef.current = 0;
       return;
     }
     if (!isNumberArray(face.embedding)) {
-      verificationEmbeddingsRef.current = [];
       setFaceStatus('Model belum menghasilkan data wajah. Pastikan kamera dan model selesai dimuat.');
       challengeStartedAtRef.current = null;
       challengeFramesRef.current = 0;
@@ -218,9 +230,15 @@ export default function FaceVerificationPage() {
     const target = challengeOrderRef.current.find((challenge) => !completedRef.current.includes(challenge));
     const yaw = face.rotation?.angle.yaw ?? 0;
     const pitch = face.rotation?.angle.pitch ?? 0;
+    const centered = gestures.includes('facing center')
+      || (Math.abs(yaw) <= CENTER_YAW_THRESHOLD && Math.abs(pitch) <= CENTER_PITCH_THRESHOLD);
+
     if (!target) {
-      const centered = Math.abs(yaw) <= CENTER_YAW_THRESHOLD && Math.abs(pitch) <= CENTER_PITCH_THRESHOLD;
-      if (centered && (face.live ?? 0) >= 0.6 && !verificationStartedRef.current) {
+      if (confidence < 60) {
+        setFaceStatus('Wajah terdeteksi. Pastikan fokus dan pencahayaan cukup, lalu hadap lurus.');
+        return;
+      }
+      if (centered && !verificationStartedRef.current) {
         verificationEmbeddingsRef.current = [...verificationEmbeddingsRef.current, face.embedding]
           .slice(-REQUIRED_MATCH_FRAMES);
         setFaceStatus(`Wajah stabil. Memeriksa kecocokan (${verificationEmbeddingsRef.current.length}/${REQUIRED_MATCH_FRAMES})…`);
@@ -228,9 +246,8 @@ export default function FaceVerificationPage() {
           verificationStartedRef.current = true;
           void completePasswordReset(verificationEmbeddingsRef.current);
         }
-      } else if (!centered || (face.live ?? 0) < 0.6) {
-        verificationEmbeddingsRef.current = [];
-        setFaceStatus('Hadap lurus ke kamera dan tahan sebentar.');
+      } else if (!centered) {
+        setFaceStatus(`Hadap lurus ke kamera. Frame terkumpul: ${verificationEmbeddingsRef.current.length}/${REQUIRED_MATCH_FRAMES}.`);
       }
       return;
     }
@@ -281,13 +298,15 @@ export default function FaceVerificationPage() {
       challengeStartedAtRef.current = null;
       challengeFramesRef.current = 0;
       const nextTarget = challengeOrderRef.current.find((challenge) => !nextCompleted.includes(challenge));
-      if (nextTarget) setPrompt(`${challengeDetails[nextTarget].label}: ${challengeDetails[nextTarget].helper}`);
+      if (nextTarget) {
+        const details = getChallengeDetails(nextTarget, language);
+        setPrompt(`${details.label}: ${details.helper}`);
+      }
       else {
-        verificationEmbeddingsRef.current = [];
         setPrompt('Hadap lurus ke kamera dan tahan sebentar.');
       }
     }
-  }, [completePasswordReset, stopCamera]);
+  }, [completePasswordReset, language, stopCamera]);
 
   const startDetection = useCallback(() => {
     const loop = async () => {
@@ -325,7 +344,8 @@ export default function FaceVerificationPage() {
     const order = shuffleChallenges();
     challengeOrderRef.current = order;
     setChallengeOrder(order);
-    setPrompt(`${challengeDetails[order[0]].label}: ${challengeDetails[order[0]].helper}`);
+    const firstChallenge = getChallengeDetails(order[0], language);
+    setPrompt(`${firstChallenge.label}: ${firstChallenge.helper}`);
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setScanState('error');
@@ -385,7 +405,7 @@ export default function FaceVerificationPage() {
         setErrorMessage('Model wajah gagal dimuat. Periksa koneksi internet dan dukungan WebGL browser.');
       }
     }
-  }, [loadHumanModel, startDetection, stopCamera]);
+  }, [language, loadHumanModel, startDetection, stopCamera]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -410,6 +430,17 @@ export default function FaceVerificationPage() {
   }, [isAuthorized, loadHumanModel]);
 
   const activeChallenge = challengeOrder.find((challenge) => !completedChallenges.includes(challenge));
+  useEffect(() => {
+    if (scanState !== 'scanning') return;
+    if (activeChallenge) {
+      const details = getChallengeDetails(activeChallenge, language);
+      setPrompt(`${details.label}: ${details.helper}`);
+    } else if (challengeOrder.length > 0) {
+      setPrompt(language === 'en' ? 'Face the camera and hold still briefly.' : 'Hadap lurus ke kamera dan tahan sebentar.');
+    }
+  }, [activeChallenge, challengeOrder.length, language, scanState]);
+  const compactCamera = scanState === 'success' || scanState === 'failed' || scanState === 'error';
+  const cameraDiameter = compactCamera ? 'min(48vw, 24dvh, 215px)' : 'min(82vw, 45dvh, 430px)';
 
   if (!isAuthorized) return <main className="fixed inset-0 bg-[#f5f7fb]" aria-busy="true" />;
 
@@ -434,33 +465,40 @@ export default function FaceVerificationPage() {
           </div>
 
           <div className="flex min-h-[500px] flex-col items-center justify-between px-5 py-8 sm:min-h-[560px] sm:py-12">
-            <div className="relative grid size-[min(76vw,360px)] shrink-0 place-items-center rounded-full border-[12px] border-[#dce7ff] bg-[#101e36] shadow-[0_0_0_2px_#a8c2ff,0_0_42px_rgba(61,113,255,0.3)] sm:size-[360px]">
-              <video
-                ref={videoRef}
-                muted
-                playsInline
-                className={`absolute inset-0 h-full w-full rounded-full object-cover ${scanState === 'scanning' ? 'scale-x-[-1] opacity-100' : 'opacity-0'}`}
-              />
-              {scanState !== 'scanning' && (
-                <div className="relative z-10 max-w-[245px] px-5 text-center text-white">
-                  {scanState === 'success' ? <CheckCircle2 className="mx-auto" size={28} /> : scanState === 'failed' ? <Ban className="mx-auto" size={28} /> : scanState === 'loading' || scanState === 'submitting' ? <LoaderCircle className="mx-auto animate-spin" size={28} /> : <Camera className="mx-auto" size={28} />}
-                  <p className="mt-3 text-sm font-bold"><Text dynamic>{scanState === 'success' ? 'Face verified' : scanState === 'failed' ? 'Face verification failed' : scanState === 'loading' ? 'Menyiapkan kamera' : scanState === 'submitting' ? 'Memeriksa kecocokan wajah' : 'Camera not yet active'}</Text></p>
-                  <p className="mt-1 text-xs font-semibold text-[#c5cede]"><Text dynamic>{scanState === 'success' ? 'Wajah berhasil diverifikasi.' : scanState === 'failed' ? 'Silakan periksa email atau pindai wajah kembali.' : scanState === 'loading' ? 'Memuat kamera dan model wajah…' : scanState === 'submitting' ? 'Tunggu sebentar…' : 'Click Scanning to grant camera access and load the model'}</Text></p>
-                </div>
-              )}
-              {scanState === 'scanning' && (
-                <>
-                  <div className="pointer-events-none absolute inset-[9%] rounded-full border-2 border-[#9dc7ff] shadow-[0_0_22px_rgba(71,166,255,0.7)]" />
-                  {activeChallenge && (
-                    <div className="absolute inset-x-5 top-8 rounded-xl border border-white/20 bg-[#061326]/85 p-3 text-center text-white shadow-lg">
-                      <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#9ed1ff]"><Text>Liveness </Text>{completedChallenges.length + 1}/{challengeOrder.length}</p>
-                      <p className="mt-1 text-sm font-bold">{challengeDetails[activeChallenge].label}</p>
-                      <p className="mt-0.5 text-[11px] text-[#dcefff]">{challengeDetails[activeChallenge].helper}</p>
-                    </div>
-                  )}
-                  <p className="pointer-events-none absolute inset-x-5 bottom-7 rounded-xl bg-[#061326]/85 px-3 py-2 text-center text-[11px] font-semibold text-white"><Text dynamic>{faceStatus}</Text></p>
-                </>
-              )}
+            <div
+              className={`relative mx-auto shrink-0 transition-all duration-500 ${compactCamera ? 'p-3 sm:p-4' : 'p-5 sm:p-7'}`}
+              style={{ width: cameraDiameter, height: cameraDiameter, flex: '0 0 auto' }}
+            >
+              <div className="absolute inset-3 rounded-full border border-[#a8c2ff]/50 shadow-[0_0_44px_rgba(27,53,102,0.18)]" />
+              <div className="absolute inset-7 rounded-full border border-[#9dc7ff]/70" />
+              <div className="relative grid size-full place-items-center overflow-hidden rounded-full border-2 border-[#a8c2ff] bg-[#101e36] shadow-[0_0_0_10px_rgba(36,113,213,0.08),0_0_42px_rgba(61,113,255,0.3)]">
+                <video
+                  ref={videoRef}
+                  muted
+                  playsInline
+                  className={`absolute inset-0 size-full origin-center scale-x-[-1] rounded-full object-cover transition duration-500 ${scanState === 'scanning' ? 'opacity-100' : 'opacity-25'}`}
+                />
+                {scanState !== 'scanning' && (
+                  <div className="relative z-10 max-w-[245px] px-5 text-center text-white">
+                    {scanState === 'success' ? <CheckCircle2 className="mx-auto" size={28} /> : scanState === 'failed' ? <Ban className="mx-auto" size={28} /> : scanState === 'loading' || scanState === 'submitting' ? <LoaderCircle className="mx-auto animate-spin" size={28} /> : <Camera className="mx-auto" size={28} />}
+                    <p className="mt-3 text-sm font-bold"><Text dynamic>{scanState === 'success' ? 'Face verified' : scanState === 'failed' ? 'Face verification failed' : scanState === 'loading' ? 'Menyiapkan kamera' : scanState === 'submitting' ? 'Memeriksa kecocokan wajah' : 'Camera not yet active'}</Text></p>
+                    <p className="mt-1 text-xs font-semibold text-[#c5cede]"><Text dynamic>{scanState === 'success' ? 'Wajah berhasil diverifikasi.' : scanState === 'failed' ? 'Silakan periksa email atau pindai wajah kembali.' : scanState === 'loading' ? 'Memuat kamera dan model wajah…' : scanState === 'submitting' ? 'Tunggu sebentar…' : 'Click Scanning to grant camera access and load the model'}</Text></p>
+                  </div>
+                )}
+                {scanState === 'scanning' && (
+                  <>
+                    <div className="pointer-events-none absolute inset-[9%] rounded-full border-2 border-[#9dc7ff] shadow-[0_0_22px_rgba(71,166,255,0.7)]" />
+                    {activeChallenge && (
+                      <div className="absolute inset-x-[18%] top-3 rounded-lg border border-white/20 bg-[#061326]/85 px-2 py-1.5 text-center text-white shadow-lg">
+                        <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-[#9ed1ff]"><Text>Liveness </Text>{completedChallenges.length + 1}/{challengeOrder.length}</p>
+                        <p className="mt-0.5 text-xs font-bold">{getChallengeDetails(activeChallenge, language).label}</p>
+                        <p className="mt-0.5 text-[10px] leading-3 text-[#dcefff]">{getChallengeDetails(activeChallenge, language).helper}</p>
+                      </div>
+                    )}
+                    <p className="pointer-events-none absolute inset-x-[18%] bottom-4 rounded-lg bg-[#061326]/85 px-2 py-1.5 text-center text-[10px] font-semibold text-white"><Text dynamic>{faceStatus}</Text></p>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="mt-8 min-h-5 text-center text-xs font-medium text-[#52617d]" role="status" aria-live="polite">
