@@ -281,7 +281,7 @@ export function Sidebar({
   return (
     <aside
       aria-label="Main Navigation"
-      className="flex h-full w-[260px] flex-col justify-between bg-[#0F2342] text-white select-none shadow-xl font-sans"
+      className="flex h-full w-[260px] max-w-[85vw] flex-col justify-between bg-[#0F2342] text-white select-none shadow-xl font-sans"
     >
       <div>
         {/* Brand Header */}
@@ -403,8 +403,9 @@ export default function DashboardShell({
   const [profile, setProfile] = useState<HeaderProfile>({ name: 'Memuat…', position: '' });
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
 
+  // FIX: sidebar kebuka default cuma di layar laptop (>=1024px). HP & tablet pakai overlay.
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
       setIsSidebarOpen(true);
     }
   }, []);
@@ -540,17 +541,20 @@ export default function DashboardShell({
       : ['MID', roleLabel, currentBreadcrumb];
 
   return (
-    <main className="relative flex h-dvh w-screen overflow-hidden bg-black m-0 p-0 box-border">
+    // FIX: w-screen -> w-full (w-screen ikut menghitung scrollbar, bikin geser horizontal di Windows)
+    <main className="relative flex h-dvh w-full overflow-hidden bg-black m-0 p-0 box-border">
+      {/* FIX: backdrop tampil sampai di bawah lg (1024px) */}
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
           aria-hidden="true"
-          className="fixed inset-0 z-30 bg-slate-900/45 backdrop-blur-[2px] md:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/45 backdrop-blur-[2px] lg:hidden"
         />
       )}
 
+      {/* FIX: sidebar jadi overlay di HP & tablet, baru "nempel" di layar laptop (lg) */}
       {isSidebarOpen && (
-        <div className="fixed inset-y-0 left-0 z-40 h-dvh shrink-0 md:relative">
+        <div className="fixed inset-y-0 left-0 z-40 h-dvh shrink-0 lg:relative">
           <Sidebar
             onHide={() => setIsSidebarOpen(false)}
             onLogout={() => {
@@ -678,17 +682,18 @@ export default function DashboardShell({
         </header>
 
         {/* KONTEN HALAMAN */}
-        <main
+        {/* FIX: <main> di dalam <main> diganti <div> (HTML invalid) */}
+        <div
           className={`min-h-0 flex-1 bg-[#f1f3fc] box-border ${
             activePage === 'dashboard'
-              ? 'overflow-y-auto p-2'
+              ? 'overflow-y-auto overflow-x-hidden p-2'
               : fitViewport
-                ? 'mid-viewport-main overflow-y-auto p-3'
-                : 'overflow-y-auto p-3'
+                ? 'mid-viewport-main overflow-y-auto overflow-x-hidden p-3'
+                : 'overflow-y-auto overflow-x-hidden p-3'
           }`}
         >
           {children}
-        </main>
+        </div>
       </section>
     </main>
   );

@@ -1,6 +1,5 @@
 'use client';
 
-import { Text } from '@/components/language';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -8,6 +7,8 @@ import DashboardShell from './dashboard-shell';
 import SalesPerformanceTrend, { useSalesPerformanceTrend } from './sales-performance-trend';
 import { useDashboardIssues } from './dashboard-issue-table';
 import { supabase } from '@/lib/supabaseClient';
+import { Text, useUiText } from '@/components/language';
+import MidDashboardSkeleton from './skeleton';
 
 function formatRupiah(num: number) {
   if (num >= 1_000_000_000) {
@@ -18,10 +19,19 @@ function formatRupiah(num: number) {
   return `Rp ${num.toLocaleString('id-ID')}`;
 }
 
+/* UKURAN FLUID: font ikut ukuran layar, teks panjang (bahasa Indonesia) tetap muat di kotak */
+const CARD_BASE = 'w-full flex-1 min-w-0 min-h-[84px] lg:min-h-0 overflow-hidden px-3 py-1.5 rounded-xl flex flex-col justify-between gap-1';
+const LABEL_TEXT = 'text-[clamp(10.5px,0.62rem+0.3vh,13px)] font-semibold leading-tight';
+const BIG_NUMBER = 'text-[clamp(1.15rem,0.8rem+1.1vh,1.6rem)] font-extrabold leading-none';
+const UNIT_TEXT = 'text-[clamp(11px,0.62rem+0.25vh,15px)] font-bold';
+const HINT_TEXT = 'text-[clamp(9.5px,0.55rem+0.2vh,11px)] leading-tight line-clamp-2';
+
 export default function SalesPerformance() {
   const router = useRouter();
   const trend = useSalesPerformanceTrend();
   const issueBoard = useDashboardIssues();
+  const t = useUiText();
+  const isIndonesian = t('Active Customers') !== 'Active Customers';
 
   const [totalEmployees, setTotalEmployees] = useState<number>(0);
   const [requireEmployeeCount, setRequireEmployeeCount] = useState<number>(0);
@@ -31,6 +41,7 @@ export default function SalesPerformance() {
   const [totalProfitVal, setTotalProfitVal] = useState<number>(0);
   const [totalOutstandingVal, setTotalOutstandingVal] = useState<number>(0);
   const [highRiskAlertCount, setHighRiskAlertCount] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const totalIssuesCount = issueBoard.issues.length;
   const urgentCount = issueBoard.issues.filter((item: any) => {
@@ -122,210 +133,210 @@ export default function SalesPerformance() {
         }
       } catch (err) {
         console.error('Gagal mengambil data dashboard:', err);
+      } finally {
+        setIsLoading(false);
       }
     }
 
     void fetchDashboardData();
   }, [router]);
 
+  if (isLoading) {
+    return <MidDashboardSkeleton />;
+  }
+
   return (
     <DashboardShell activePage="dashboard">
-      <div className="flex flex-col gap-2.5 p-3 pb-3 bg-slate-100/80 rounded-xl text-xs min-h-full">
+      <div className="flex flex-col gap-2 p-2 sm:p-3 bg-slate-100/80 rounded-xl text-xs min-h-full">
         {/* 1. ATAS: SALES PERFORMANCE TREND */}
-        <section className="bg-white px-3.5 pt-3 pb-3.5 rounded-xl shadow-2xs border border-[#D9E2EC] shrink-0">
+        <section className="bg-white px-3 sm:px-3.5 pt-3 pb-3 rounded-xl shadow-2xs border border-[#D9E2EC] shrink-0">
           <div
-            className="w-full min-h-[265px] sm:min-h-[280px] lg:min-h-[290px]
+            className="w-full
               [&_.p-6]:!p-0
               [&_h1,&_h2,&_h3]:!text-xs
               [&_p]:!text-[10px]
               [&_.recharts-wrapper]:!text-[9.5px]
               [&_.recharts-wrapper]:!overflow-visible
-              [&_.recharts-wrapper]:!px-3 sm:[&_.recharts-wrapper]:!px-5
+              [&_.recharts-wrapper]:!px-2 sm:[&_.recharts-wrapper]:!px-5
               [&_.recharts-wrapper]:!mt-1
               [&_.recharts-surface]:!overflow-visible
               [&_.recharts-cartesian-axis-tick-value]:!text-[9.5px]
-              [&_.recharts-responsive-container]:!h-[185px] sm:[&_.recharts-responsive-container]:!h-[195px] lg:[&_.recharts-responsive-container]:!h-[205px]
-              [&>div>*:last-child]:!mt-4 [&>div>*:last-child]:!pt-1"
+              [&_.recharts-responsive-container]:!h-[clamp(150px,30vh,230px)]
+              lg:[&_.recharts-responsive-container]:!h-[clamp(110px,calc(100dvh_-_490px),300px)]
+              [&>div>*:last-child]:!mt-2 [&>div>*:last-child]:!pt-1"
           >
             <SalesPerformanceTrend model={trend} />
           </div>
         </section>
 
-        {/* 2. BAWAH: CRM | CCR | HRMS (CARD KE BAWAH) & ISSUE BOARD | TOTAL EMPLOYEES */}
+        {/* 2. BAWAH: CRM | CCR | HRMS & ISSUE BOARD | TOTAL EMPLOYEES */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 flex-1 items-stretch">
-          {/* 1. CRM (#3B6FF5) - CARD KE BAWAH */}
-          <div className="lg:col-span-3 bg-white p-2.5 rounded-xl border border-[#3B6FF5]/40 shadow-2xs flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                <Text>Departemen CRM</Text>
-              </span>
-            </div>
+          {/* 1. CRM (#3B6FF5) */}
+          <div className="lg:col-span-3 bg-white p-2 rounded-xl border border-[#3B6FF5]/40 shadow-2xs flex flex-col gap-1.5 min-w-0">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700 leading-tight">
+              <Text>Departemen CRM</Text>
+            </span>
 
-            <div className="flex flex-col gap-1.5 flex-1">
-              <div className="w-full flex-1 min-h-[76px] sm:min-h-[84px] bg-[#3B6FF5]/10 px-3.5 py-2 rounded-xl border border-[#3B6FF5]/30 flex flex-col justify-between">
-                <span className="text-xs sm:text-[13px] font-semibold text-[#3B6FF5]">
+            <div className="flex flex-col gap-1.5 flex-1 min-h-0">
+              <div className={`${CARD_BASE} bg-[#3B6FF5]/10 border border-[#3B6FF5]/30`}>
+                <span className={`${LABEL_TEXT} text-[#3B6FF5]`}>
                   <Text>Active Customers</Text>
                 </span>
-                <span className="text-2xl sm:text-[26px] font-extrabold text-[#3B6FF5] leading-tight">
+                <span className={`${BIG_NUMBER} text-[#3B6FF5]`}>
                   {activeCustomers}{' '}
-                  <span className="text-sm sm:text-base font-bold">
+                  <span className={UNIT_TEXT}>
                     <Text>Klien</Text>
                   </span>
                 </span>
-                <span className="text-[11px] text-[#3B6FF5]/80">
+                <span className={`${HINT_TEXT} text-[#3B6FF5]/80`}>
                   <Text>Pelanggan aktif</Text>
                 </span>
               </div>
 
-              <div className="w-full flex-1 min-h-[76px] sm:min-h-[84px] bg-[#3B6FF5]/10 px-3.5 py-2 rounded-xl border border-[#3B6FF5]/30 flex flex-col justify-between">
-                <span className="text-xs sm:text-[13px] font-semibold text-[#3B6FF5]">
+              <div className={`${CARD_BASE} bg-[#3B6FF5]/10 border border-[#3B6FF5]/30`}>
+                <span className={`${LABEL_TEXT} text-[#3B6FF5]`}>
                   <Text>Completed Tasks</Text>
                 </span>
-                <span className="text-2xl sm:text-[26px] font-extrabold text-[#3B6FF5] leading-tight">
+                <span className={`${BIG_NUMBER} text-[#3B6FF5]`}>
                   {completedTasksCount}{' '}
-                  <span className="text-sm sm:text-base font-bold">
+                  <span className={UNIT_TEXT}>
                     <Text>Task</Text>
                   </span>
                 </span>
-                <span className="text-[11px] text-[#3B6FF5]/80">
+                <span className={`${HINT_TEXT} text-[#3B6FF5]/80`}>
                   <Text>Status tugas selesai</Text>
                 </span>
               </div>
             </div>
           </div>
 
-          {/* 2. CCR (#18C7C0) - CARD KE BAWAH */}
-          <div className="lg:col-span-3 bg-white p-2.5 rounded-xl border border-[#18C7C0]/40 shadow-2xs flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                <Text>Departemen CCR</Text>
-              </span>
-            </div>
+          {/* 2. CCR (#18C7C0) */}
+          <div className="lg:col-span-3 bg-white p-2 rounded-xl border border-[#18C7C0]/40 shadow-2xs flex flex-col gap-1.5 min-w-0">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700 leading-tight">
+              <Text>Departemen CCR</Text>
+            </span>
 
-            <div className="flex flex-col gap-1.5 flex-1">
-              <div className="w-full flex-1 bg-[#18C7C0]/10 px-3.5 py-1.5 rounded-xl border border-[#18C7C0]/30 flex flex-col justify-between">
-                <span className="text-xs font-semibold text-[#18C7C0]">
+            <div className="flex flex-col gap-1.5 flex-1 min-h-0">
+              <div className={`${CARD_BASE} bg-[#18C7C0]/10 border border-[#18C7C0]/30`}>
+                <span className={`${LABEL_TEXT} text-[#18C7C0]`}>
                   <Text>Total Profit</Text>
                 </span>
-                <span className="text-lg sm:text-xl font-extrabold text-[#18C7C0] leading-tight">
+                <span className={`${BIG_NUMBER} text-[#18C7C0]`}>
                   {formatRupiah(totalProfitVal)}
                 </span>
-                <span className="text-[11px] text-[#18C7C0]/80">
+                <span className={`${HINT_TEXT} text-[#18C7C0]/80`}>
                   <Text>Akumulasi laba</Text>
                 </span>
               </div>
 
-              <div className="w-full flex-1 bg-[#18C7C0]/10 px-3.5 py-1.5 rounded-xl border border-[#18C7C0]/30 flex flex-col justify-between">
-                <span className="text-xs font-semibold text-[#18C7C0]">
+              <div className={`${CARD_BASE} bg-[#18C7C0]/10 border border-[#18C7C0]/30`}>
+                <span className={`${LABEL_TEXT} text-[#18C7C0]`}>
                   <Text>Outstanding Pay</Text>
                 </span>
-                <span className="text-lg sm:text-xl font-extrabold text-[#18C7C0] leading-tight">
+                <span className={`${BIG_NUMBER} text-[#18C7C0]`}>
                   {formatRupiah(totalOutstandingVal)}
                 </span>
-                <span className="text-[11px] text-[#18C7C0]/80">
+                <span className={`${HINT_TEXT} text-[#18C7C0]/80`}>
                   <Text>Tagihan belum terbayar</Text>
                 </span>
               </div>
 
-              <div className="w-full flex-1 bg-[#18C7C0]/10 px-3.5 py-1.5 rounded-xl border border-[#18C7C0]/30 flex flex-col justify-between">
-                <span className="text-xs font-semibold text-[#18C7C0]">
+              <div className={`${CARD_BASE} bg-[#18C7C0]/10 border border-[#18C7C0]/30`}>
+                <span className={`${LABEL_TEXT} text-[#18C7C0]`}>
                   <Text>Status Overdue Payment</Text>
                 </span>
-                <span className="text-xl sm:text-2xl font-extrabold text-[#18C7C0] leading-tight">
+                <span className={`${BIG_NUMBER} text-[#18C7C0]`}>
                   {highRiskAlertCount}{' '}
-                  <span className="text-xs sm:text-sm font-bold">
-                    <Text>High Risk</Text>
+                  <span className={UNIT_TEXT}>
+                    {isIndonesian ? 'Risiko Tinggi' : 'High Risk'}
                   </span>
                 </span>
-                <span className="text-[11px] text-[#18C7C0]/80">
+                <span className={`${HINT_TEXT} text-[#18C7C0]/80`}>
                   <Text>Jumlah pembayaran terlambat dan berisiko tinggi</Text>
                 </span>
               </div>
             </div>
           </div>
 
-          {/* 3. HRMS (#8057E8) - CARD KE BAWAH */}
-          <div className="lg:col-span-3 bg-white p-2.5 rounded-xl border border-[#8057E8]/40 shadow-2xs flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                <Text>Departemen HRMS</Text>
-              </span>
-            </div>
+          {/* 3. HRMS (#8057E8) */}
+          <div className="lg:col-span-3 bg-white p-2 rounded-xl border border-[#8057E8]/40 shadow-2xs flex flex-col gap-1.5 min-w-0">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700 leading-tight">
+              <Text>Departemen HRMS</Text>
+            </span>
 
-            <div className="flex flex-col gap-1.5 flex-1">
-              <div className="w-full flex-1 min-h-[76px] sm:min-h-[84px] bg-[#8057E8]/10 px-3.5 py-2 rounded-xl border border-[#8057E8]/30 flex flex-col justify-between">
-                <span className="text-xs sm:text-[13px] font-semibold text-[#8057E8]">
+            <div className="flex flex-col gap-1.5 flex-1 min-h-0">
+              <div className={`${CARD_BASE} bg-[#8057E8]/10 border border-[#8057E8]/30`}>
+                <span className={`${LABEL_TEXT} text-[#8057E8]`}>
                   <Text>Require Employee</Text>
                 </span>
-                <span className="text-2xl sm:text-[26px] font-extrabold text-[#8057E8] leading-tight">
+                <span className={`${BIG_NUMBER} text-[#8057E8]`}>
                   {requireEmployeeCount}{' '}
-                  <span className="text-sm sm:text-base font-bold">
+                  <span className={UNIT_TEXT}>
                     <Text>Posisi</Text>
                   </span>
                 </span>
-                <span className="text-[11px] text-[#8057E8]/80">
+                <span className={`${HINT_TEXT} text-[#8057E8]/80`}>
                   <Text>Posisi berstatus active</Text>
                 </span>
               </div>
 
-              <div className="w-full flex-1 min-h-[76px] sm:min-h-[84px] bg-[#8057E8]/10 px-3.5 py-2 rounded-xl border border-[#8057E8]/30 flex flex-col justify-between">
-                <span className="text-xs sm:text-[13px] font-semibold text-[#8057E8]">
+              <div className={`${CARD_BASE} bg-[#8057E8]/10 border border-[#8057E8]/30`}>
+                <span className={`${LABEL_TEXT} text-[#8057E8]`}>
                   <Text>Total KPI</Text>
                 </span>
-                <span className="text-2xl sm:text-[26px] font-extrabold text-[#8057E8] leading-tight">
+                <span className={`${BIG_NUMBER} text-[#8057E8]`}>
                   {totalKpiCount}{' '}
-                  <span className="text-sm sm:text-base font-bold">
+                  <span className={UNIT_TEXT}>
                     <Text>KPI</Text>
                   </span>
                 </span>
-                <span className="text-[11px] text-[#8057E8]/80">
+                <span className={`${HINT_TEXT} text-[#8057E8]/80`}>
                   <Text>Definisi KPI terdaftar</Text>
                 </span>
               </div>
             </div>
           </div>
 
-          {/* 4. ISSUE BOARD & TOTAL EMPLOYEES - FULL DI CARDNYA */}
-          <div className="lg:col-span-3 flex flex-col gap-1.5">
+          {/* 4. ISSUE BOARD & TOTAL EMPLOYEES */}
+          <div className="lg:col-span-3 flex flex-col gap-1.5 min-w-0">
             <Link
               href="/dashboard/issue-board"
-              className="w-full flex-1 min-h-[76px] sm:min-h-[84px] bg-white hover:bg-rose-50/30 text-slate-800 px-3.5 py-2 rounded-xl border border-rose-200 shadow-2xs flex flex-col justify-between transition-colors"
+              className={`${CARD_BASE} bg-white hover:bg-rose-50/30 text-slate-800 border border-rose-200 shadow-2xs transition-colors`}
             >
               <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs sm:text-[13px] font-semibold text-rose-600">
+                <span className={`${LABEL_TEXT} text-rose-600 truncate`}>
                   <Text>Issue Board</Text>
                 </span>
                 <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold shrink-0">
                   {urgentCount} <Text>Urgent</Text>
                 </span>
               </div>
-              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 leading-tight">
+              <span className={`${BIG_NUMBER} text-slate-900`}>
                 {totalIssuesCount}{' '}
-                <span className="text-sm sm:text-base font-bold">
-                  <Text>Isu</Text>
-                </span>
+                {/* Sengaja tanpa <Text>: tulisannya tetap "Issue" di bahasa Indonesia & Inggris */}
+                <span className={UNIT_TEXT}>Issue</span>
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className={`${HINT_TEXT} text-slate-500`}>
                 <Text>All departments</Text>
               </span>
             </Link>
 
-            <div className="w-full flex-1 min-h-[76px] sm:min-h-[84px] bg-white text-slate-800 px-3.5 py-2 rounded-xl border border-indigo-200 shadow-2xs flex flex-col justify-between">
+            <div className={`${CARD_BASE} bg-white text-slate-800 border border-indigo-200 shadow-2xs`}>
               <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs sm:text-[13px] font-semibold text-indigo-600">
+                <span className={`${LABEL_TEXT} text-indigo-600 truncate`}>
                   <Text>Total Employees</Text>
                 </span>
                 <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase shrink-0">
                   <Text>All Dept</Text>
                 </span>
               </div>
-              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 leading-tight">
+              <span className={`${BIG_NUMBER} text-slate-900`}>
                 {totalEmployees}{' '}
-                <span className="text-sm sm:text-base font-bold">
+                <span className={UNIT_TEXT}>
                   <Text>Orang</Text>
                 </span>
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className={`${HINT_TEXT} text-slate-500`}>
                 <Text>All departments</Text>
               </span>
             </div>
