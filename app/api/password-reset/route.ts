@@ -142,10 +142,12 @@ function templateSimilarity(embedding: number[], descriptors: number[][]) {
 
 function validPassword(password: string) {
   const passwordForPolicy = password.trim();
-  if (passwordForPolicy.length < 8) return 'The password must be at least 8 characters long.';
-  if (passwordForPolicy.length > 15) return 'Password cannot exceed 15 characters.';
-  if (!PASSWORD_STRONG_REGEX.test(passwordForPolicy)) {
-    return 'The password must contain a combination of letters, numbers, and special characters.';
+  if (
+    passwordForPolicy.length < 8
+    || passwordForPolicy.length > 15
+    || !PASSWORD_STRONG_REGEX.test(passwordForPolicy)
+  ) {
+    return 'Password must be 8 to 15 characters long and include letters, numbers, and special characters.';
   }
   return null;
 }

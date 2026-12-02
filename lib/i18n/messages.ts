@@ -209,6 +209,7 @@ const pairs: [string, string][] = [
   ['Format email tidak valid (contoh: name@andima.co.id).', 'Invalid email format (example: name@andima.co.id).'],
   ['Akun Anda diblokir. Silakan hubungi administrator IT.', 'Your account has been blocked. Please contact the IT administrator.'],
   ['Kata sandi harus berisi kombinasi huruf, angka, dan karakter khusus.', 'The password must contain a combination of letters, numbers, and special characters.'],
+  ['Kata sandi harus terdiri dari 8 sampai 15 karakter serta mengandung huruf, angka, dan karakter khusus.', 'Password must be 8 to 15 characters long and include letters, numbers, and special characters.'],
   ['Email belum dapat diperiksa. Silakan coba lagi.', 'Email could not be checked. Please try again.'],
   ['Kata sandi belum dapat diperiksa. Silakan coba lagi.', 'Password could not be checked. Please try again.'],
   ['Gagal mengambil data profil dari server.', 'Failed to retrieve your profile from the server.'],

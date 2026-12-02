@@ -49,16 +49,12 @@ export default function UpdatePasswordPage() {
       setErrorMessage('New password are required.');
       return;
     }
-    if (passwordForPolicy.length < RESET_PASSWORD_MIN_LENGTH) {
-      setErrorMessage('The password must be at least 8 characters long.');
-      return;
-    }
-    if (passwordForPolicy.length > RESET_PASSWORD_MAX_LENGTH) {
-      setErrorMessage('Password cannot exceed 15 characters.');
-      return;
-    }
-    if (!RESET_PASSWORD_STRONG_REGEX.test(passwordForPolicy)) {
-      setErrorMessage('The password must contain a combination of letters, numbers, and special characters.');
+    if (
+      passwordForPolicy.length < RESET_PASSWORD_MIN_LENGTH
+      || passwordForPolicy.length > RESET_PASSWORD_MAX_LENGTH
+      || !RESET_PASSWORD_STRONG_REGEX.test(passwordForPolicy)
+    ) {
+      setErrorMessage('Password must be 8 to 15 characters long and include letters, numbers, and special characters.');
       return;
     }
 

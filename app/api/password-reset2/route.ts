@@ -29,10 +29,12 @@ export async function POST(request: Request) {
   const confirmPassword = typeof body.confirmPassword === 'string' ? body.confirmPassword : '';
   if (!password) return fail('New password are required.', 400, 'NEW_PASSWORD_REQUIRED');
   const passwordForPolicy = password.trim();
-  if (passwordForPolicy.length < 8) return fail('The password must be at least 8 characters long.', 400, 'PASSWORD_TOO_SHORT');
-  if (passwordForPolicy.length > 15) return fail('Password cannot exceed 15 characters.', 400, 'PASSWORD_TOO_LONG');
-  if (!PASSWORD_STRONG_REGEX.test(passwordForPolicy)) {
-    return fail('The password must contain a combination of letters, numbers, and special characters.', 400, 'PASSWORD_WEAK');
+  if (
+    passwordForPolicy.length < 8
+    || passwordForPolicy.length > 15
+    || !PASSWORD_STRONG_REGEX.test(passwordForPolicy)
+  ) {
+    return fail('Password must be 8 to 15 characters long and include letters, numbers, and special characters.', 400, 'PASSWORD_POLICY_INVALID');
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

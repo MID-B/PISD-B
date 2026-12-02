@@ -41,10 +41,12 @@ export default function UpdatePassword2Page() {
 
     if (!newPassword) return setErrorMessage('New password are required.');
     const passwordForPolicy = newPassword.trim();
-    if (passwordForPolicy.length < PASSWORD_MIN_LENGTH) return setErrorMessage('The password must be at least 8 characters long.');
-    if (passwordForPolicy.length > PASSWORD_MAX_LENGTH) return setErrorMessage('Password cannot exceed 15 characters.');
-    if (!PASSWORD_STRONG_REGEX.test(passwordForPolicy)) {
-      return setErrorMessage('The password must contain a combination of letters, numbers, and special characters.');
+    if (
+      passwordForPolicy.length < PASSWORD_MIN_LENGTH
+      || passwordForPolicy.length > PASSWORD_MAX_LENGTH
+      || !PASSWORD_STRONG_REGEX.test(passwordForPolicy)
+    ) {
+      return setErrorMessage('Password must be 8 to 15 characters long and include letters, numbers, and special characters.');
     }
 
     setIsSubmitting(true);
