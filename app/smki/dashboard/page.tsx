@@ -461,12 +461,12 @@ function SmkiDashboardInner() {
         setCurrentUserFullName(userData.full_name.trim().split(" ")[0]);
       }
 
-      await fetchDashboardData();
+      if (subView === "dashboard") await fetchDashboardData();
       setIsLoading(false);
     };
 
     checkAccess();
-  }, [router]);
+  }, [router, subView]);
 
   useEffect(() => {
     const getLocalDateString = () => {

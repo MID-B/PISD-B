@@ -116,14 +116,21 @@ test('legacy sessions use profile email as fallback, and matching timestamps pre
 test('reader fetches all database batches using SELECT only, without changing stored records', async () => {
   const inputs = {
     b2_register: [profile('a')],
-    b1_activity: Array.from({ length: 501 }, (_, i) => ({ ...activity(`${i}`, 'a', '2026-11-13T12:00:00Z'), user_agent: 'browser-data' })),
+    b1_activity: Array.from({ length: 2501 }, (_, i) => ({ ...activity(`${i}`, 'a', '2026-11-13T12:00:00Z'), user_agent: i % 2 ? 'browser-one' : 'browser-two' })),
     b3_log_login: [session('s', 'a', '2026-11-13', '19:00:00')],
   };
   const before = JSON.stringify(inputs);
   const calls = [];
+  let pendingActivityPages = 0, peakActivityPages = 0, browserParses = 0;
   const supabase = { from(table) {
     let start = 0, end = 499;
-    const query = { then(resolve) { return Promise.resolve({ data: inputs[table].slice(start, end + 1), error: null }).then(resolve); } };
+    const query = { then(resolve) {
+      if (table === 'b1_activity') peakActivityPages = Math.max(peakActivityPages, ++pendingActivityPages);
+      return Promise.resolve().then(() => {
+        if (table === 'b1_activity') pendingActivityPages--;
+        return { data: inputs[table].slice(start, end + 1), error: null };
+      }).then(resolve);
+    } };
     for (const method of ['select', 'order', 'range', 'abortSignal']) query[method] = (...args) => {
       calls.push([table, method, ...args]);
       if (method === 'range') [start, end] = args;
@@ -131,9 +138,12 @@ test('reader fetches all database batches using SELECT only, without changing st
     };
     return query;
   } };
-  const reader = load('app/smki/log-activity/data.ts', { '@/lib/supabaseClient': { supabase }, '@/query/activity': { formatUserAgent: () => 'Chrome 131' }, './model': model });
+  const reader = load('app/smki/log-activity/data.ts', { '@/lib/supabaseClient': { supabase }, '@/query/activity': { formatUserAgent: () => { browserParses++; return 'Chrome 131'; } }, './model': model });
   const accounts = await reader.loadAccountHistories(new AbortController().signal);
-  assert.equal(accounts[0].activities.length, 501);
+  assert.equal(accounts[0].activities.length, 2501);
+  assert.equal(new Set(accounts[0].activities.map(row => row.id)).size, 2501);
+  assert.equal(peakActivityPages, 4, 'requests run concurrently with a bounded maximum');
+  assert.equal(browserParses, 2, 'each distinct browser is parsed once, not once per record');
   assert.equal(accounts[0].sessions.length, 1);
   assert.equal(JSON.stringify(inputs), before);
   assert.ok(calls.some(([table, method, start]) => table === 'b1_activity' && method === 'range' && start === 500));
