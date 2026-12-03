@@ -55,6 +55,15 @@
     gap: 8px;
   }
 
+  .mid-viewport-page .mid-sales-overview .mid-summary-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mid-sales-overview [aria-labelledby='customers-title'] .mid-bottom-list > li > div {
+    height: 8px;
+    flex-shrink: 0;
+  }
+
   .mid-viewport-page .mid-issue-overview .mid-summary-cards {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }

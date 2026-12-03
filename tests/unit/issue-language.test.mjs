@@ -53,6 +53,7 @@ for (const language of ['id', 'en']) {
     const t = text => messages.translateUi(text, language) ?? text;
     const ui = {
       useLanguage: () => language,
+      useTranslatedText: () => text => text,
       useUiText: () => t,
       Text: ({ children }) => typeof children === 'string' ? t(children) : children,
       DateText: ({ value }) => value ?? '-',
@@ -71,6 +72,8 @@ for (const language of ['id', 'en']) {
       } },
       '@/components/language': ui,
       '@/components/filter-select': { default: ({ options }) => React.createElement('div', null, options.map(option => React.createElement('span', { key: option.value }, option.label))) },
+      '@/components/page-content-skeleton': { default: () => null },
+      '@/components/date-filter': { default: () => null },
       '@/components/page-size-select': { default: () => null },
       '@/components/history-pagination': { default: () => null },
       '../dashboard-shell': { default: ({ children }) => children },
@@ -105,4 +108,75 @@ test('TODO source values use the existing To Do status and filter without changi
   assert.equal(filtered.length, 1);
   assert.equal(board.statusStyle(issue.status).label, 'To Do');
   assert.equal(JSON.stringify(issue), before);
+});
+
+test('status cards keep totals stable and synchronize highlight, dropdown, table and pagination', () => {
+  const rows = [
+    { ...issue, reference_code: 'OPEN-1', status: 'Open' },
+    { ...issue, reference_code: 'OPEN-2', status: 'Open' },
+    { ...issue, reference_code: 'DONE-1', status: 'Done' },
+    { ...issue, reference_code: 'CRM-1', source: 'CRM', status: 'Pending' },
+  ];
+  const state = [rows, false, '', 0, { source: '', status: '', priority: '', start: '', end: '' }, '', { column: 'date', ascending: false }, 4, 10, true, '2026-11-15', null];
+  let index = 0;
+  const { default: Page } = load('../../app/dashboard/issue-board/page.tsx', {
+    react: { ...React, useEffect() {}, useRef: () => ({ current: null }), useMemo: fn => fn(), useState(initial) {
+      const key = index++;
+      return [key in state ? state[key] : initial, value => { state[key] = typeof value === 'function' ? value(state[key]) : value; }];
+    } },
+    '@/components/language': { useLanguage: () => 'en', useTranslatedText: () => text => text, useUiText: () => text => text, Text: ({ children }) => children, DateText: () => null, LanguageInput: 'input' },
+    '@/components/filter-select': { default: () => null },
+    '@/components/page-content-skeleton': { default: () => null },
+    '@/components/date-filter': { default: () => null },
+    '@/components/history-pagination': { default: () => null },
+    '../dashboard-shell': { default: ({ children }) => children },
+    './scrollbar.module.css': { default: {} }, './issue-data': {}, './board-model': board,
+    './board-charts': Object.fromEntries(['AgingChart', 'DepartmentChart', 'DueDateChart', 'PriorityCharts'].map(key => [key, () => null])),
+  });
+  function find(node, predicate) {
+    if (!React.isValidElement(node)) return null;
+    if (predicate(node)) return node;
+    for (const child of React.Children.toArray(node.props.children)) { const result = find(child, predicate); if (result) return result; }
+    return null;
+  }
+  const render = () => { index = 0; return Page(); };
+  const card = (tree, key) => find(tree, node => node.props['data-testid'] === `issue-status-${key}`);
+  const number = node => find(node, child => child.type === 'strong').props.children;
+  let tree = render();
+  assert.equal(number(card(tree, 'total')), '4');
+  assert.equal(card(tree, 'total').props['aria-pressed'], true);
+  card(tree, 'open').props.onClick();
+  assert.equal(state[4].status, 'OPEN');
+  assert.equal(state[7], 1);
+  tree = render();
+  assert.equal(number(card(tree, 'total')), '4');
+  assert.equal(number(card(tree, 'open')), '2');
+  assert.equal(number(card(tree, 'done')), '1');
+  assert.equal(card(tree, 'total').props['aria-pressed'], false);
+  assert.equal(card(tree, 'open').props['aria-pressed'], true);
+  assert.equal(card(tree, 'open').props.style.backgroundColor, '#2563eb');
+  assert.ok(find(tree, node => node.type === 'tr' && node.props.onClick));
+  const statusDropdown = find(tree, node => node.props.label === 'Filter status issue');
+  assert.equal(statusDropdown.props.value, 'OPEN');
+  statusDropdown.props.onChange('DONE');
+  tree = render();
+  assert.equal(card(tree, 'done').props['aria-pressed'], true);
+  assert.equal(card(tree, 'open').props['aria-pressed'], false);
+  assert.equal(number(card(tree, 'total')), '4');
+  // A source filter still constrains every count, while the chosen status only constrains results.
+  find(tree, node => node.type === 'button' && node.props.children === 'HRMS').props.onClick();
+  tree = render();
+  assert.equal(number(card(tree, 'total')), '3');
+  assert.equal(number(card(tree, 'pending')), '0');
+  card(tree, 'pending').props.onClick();
+  tree = render();
+  assert.equal(number(card(tree, 'total')), '3');
+  assert.equal(card(tree, 'pending').props['aria-pressed'], true);
+  assert.equal(find(tree, node => node.type === 'tr' && node.props.onClick), null);
+  card(tree, 'total').props.onClick();
+  tree = render();
+  assert.equal(state[4].status, '');
+  assert.equal(state[4].source, 'HRMS');
+  assert.equal(card(tree, 'total').props['aria-pressed'], true);
+  assert.equal(number(card(tree, 'total')), '3');
 });

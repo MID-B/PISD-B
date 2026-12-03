@@ -37,7 +37,8 @@ let blocked = false;
 let connection = 'CHECKING';
 let userId: string | null = null;
 let generation = 0;
-const notify = () => listeners.forEach(listener => listener());
+let translationRevision = 0;
+const notify = () => { translationRevision++; listeners.forEach(listener => listener()); };
 function resumeTranslation() {
   if (!blocked || !userId) return;
   blocked = false;
@@ -120,6 +121,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 }
 
 export function useLanguage() { return useContext(LanguageContext); }
+// Search the same translated value that Text renders, without issuing new API requests.
+export function useTranslatedText() {
+  const language = useLanguage();
+  useSyncExternalStore(subscribe, () => translationRevision, () => 0);
+  return (text: string, protect: string[] = []) => translateUi(text, language) ?? cache.get(textKey(text, language, protect)) ?? text;
+}
 export function useUiText() {
   const language = useLanguage();
   return (text: string) => translateUi(text, language) ?? text;

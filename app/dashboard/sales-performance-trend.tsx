@@ -1,6 +1,7 @@
 'use client';
 
 import FilterSelect from '@/components/filter-select';
+import DateFilter from '@/components/date-filter';
 import { Text, LanguageInput, useLanguage, useUiText } from '@/components/language';
 import { localizeMonthLabel } from '@/lib/i18n/messages';
 import { useEffect, useState } from 'react';
@@ -95,10 +96,12 @@ export default function SalesPerformanceTrend({
     model, 
     compact = true,
     fitHeight = false,
+    hideDetails = false,
   }: { 
     model: ReturnType<typeof useSalesPerformanceTrend>; 
     compact?: boolean; 
     fitHeight?: boolean;
+    hideDetails?: boolean;
   }) {
   const { 
     period, setPeriod, 
@@ -120,7 +123,7 @@ export default function SalesPerformanceTrend({
         <div className={`flex justify-between shrink-0 ${compact ? 'flex-col lg:flex-row lg:items-center gap-1 mb-0.5' : 'flex-wrap items-start gap-2 mb-2'}`}>
           <div className={compact ? 'min-w-0' : 'min-w-[180px] flex-1'}>
             <h2 id="sales-title" className={`${compact ? 'text-[10px] uppercase tracking-wide' : 'text-base'} font-bold text-slate-800`}><Text>Sales Performance Trend</Text></h2>
-            <p className={compact ? 'text-[8px] text-slate-400 mt-0.5 uppercase tracking-wide' : 'text-sm text-slate-500 mt-1'}><Text>Total profit company sales report periode </Text><Text>{range}</Text>.</p>
+            {!hideDetails && <p className={compact ? 'text-[8px] text-slate-400 mt-0.5 uppercase tracking-wide' : 'text-sm text-slate-500 mt-1'}><Text>Total profit company sales report periode </Text><Text>{range}</Text>.</p>}
           </div>
 
           {/* KUMPULAN KONTROL FILTER */}
@@ -185,32 +188,16 @@ export default function SalesPerformanceTrend({
             {/* MUNCUL JIKA PILIH 'Rentang Tanggal' */}
             {period === 'range' && (
               <div className={compact ? 'flex items-center gap-1' : 'flex flex-wrap items-center gap-2'}>
-                <LanguageInput
-                  type="date" 
-                  aria-label="Tanggal mulai grafik"
-                  aria-invalid={Boolean(startDate && endDate && rangeError)}
-                  aria-describedby={rangeError ? 'sales-range-message' : undefined}
-                  value={startDate} 
-                  onChange={(event) => setStartDate(event.target.value)} 
-                  className={`${compact ? 'text-[8px] rounded-full py-1' : 'text-sm rounded-lg h-10 min-w-0'} bg-slate-50 font-semibold text-slate-700 border border-[#D9E2EC] px-2 focus:outline-none shadow-2xs`}
-                />
+                <DateFilter id={`sales-${compact ? 'compact' : 'full'}-start-date`} label={t('Tanggal mulai grafik')} value={startDate} onChange={setStartDate} invalid={Boolean(startDate && endDate && rangeError)} describedBy={rangeError ? 'sales-range-message' : undefined} compact={compact} />
                 <span className={`${compact ? 'text-[8px]' : 'text-sm'} text-slate-500`}><Text>s/d</Text></span>
-                <LanguageInput
-                  type="date" 
-                  aria-label="Tanggal akhir grafik"
-                  aria-invalid={Boolean(startDate && endDate && rangeError)}
-                  aria-describedby={rangeError ? 'sales-range-message' : undefined}
-                  value={endDate} 
-                  onChange={(event) => setEndDate(event.target.value)} 
-                  className={`${compact ? 'text-[8px] rounded-full py-1' : 'text-sm rounded-lg h-10 min-w-0'} bg-slate-50 font-semibold text-slate-700 border border-[#D9E2EC] px-2 focus:outline-none shadow-2xs`}
-                />
+                <DateFilter id={`sales-${compact ? 'compact' : 'full'}-end-date`} label={t('Tanggal akhir grafik')} value={endDate} onChange={setEndDate} invalid={Boolean(startDate && endDate && rangeError)} describedBy={rangeError ? 'sales-range-message' : undefined} compact={compact} />
               </div>
             )}
           </div>
         </div>
 
         <div className={`flex items-center justify-between mt-1 mb-1 ${compact ? 'text-[9px]' : 'flex-wrap gap-2 text-sm'} text-slate-500`}>
-          <span><Text>Profit (dalam juta rupiah)</Text></span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-cyan-500" /><Text>Total Profit</Text></span>
+          {!hideDetails && <span><Text>Profit (dalam juta rupiah)</Text></span>}<span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-cyan-500" /><Text>Total Profit</Text></span>
         </div>
 
         <div className={`w-full ${compact ? fitHeight ? 'min-h-[100px] flex-1 my-1' : 'flex-1 min-h-[85px]' : `h-56 sm:h-64 my-1 shrink-0 ${fitHeight ? 'mid-trend-plot' : ''}`}`} role="group" aria-label={`Sales performance chart, ${range}`}>
@@ -231,12 +218,12 @@ export default function SalesPerformanceTrend({
           )}
         </div>
 
-        <div className={`border-t border-slate-100 ${compact ? 'pt-1 mt-1' : 'pt-2 mt-1'} shrink-0`} aria-live="polite">
+        {!hideDetails && <div className={`border-t border-slate-100 ${compact ? 'pt-1 mt-1' : 'pt-2 mt-1'} shrink-0`} aria-live="polite">
           {!compact && <h3 className="text-xs font-bold text-slate-700 mb-1"><Text>Description</Text></h3>}
           <p className={`${compact ? 'text-[8px] truncate leading-tight' : 'text-sm leading-relaxed'} text-slate-500`}>
             <Text dynamic>{rangeError ? 'Grafik dan ringkasan profit menunggu rentang tanggal yang valid.' : growth === null ? 'Perbandingan pertumbuhan tersedia jika terdapat minimal dua bulan profit.' : `Total profit ${growth < 0 ? 'menurun' : growth > 0 ? 'meningkat' : 'berubah'} ${Math.abs(growth).toLocaleString('id-ID', { maximumFractionDigits: 1 })}% selama periode ${range}.`}</Text>
           </p>
-        </div>
+        </div>}
       {chartError && <button type="button" onClick={retry} className="mt-4 text-sm text-blue-600 cursor-pointer"><Text>Coba lagi</Text></button>}
     </div>
   );

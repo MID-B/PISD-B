@@ -47,6 +47,8 @@ for (const language of ['id', 'en']) {
         '@/components/language': ui,
         '@/components/history-pagination': pagination,
         '@/components/filter-select': { default: ({ options }) => React.createElement('div', null, options.map(option => React.createElement('span', { key: option.value }, option.label))) },
+        '@/components/page-content-skeleton': { default: () => null },
+      '@/components/date-filter': { default: () => null },
         '@/components/page-size-select': { default: () => null },
         '@/lib/supabaseClient': { supabase: {} },
         './data': { loadAccountHistories() { throw new Error('Tests must not query the database'); } },
@@ -81,4 +83,39 @@ test('account confirmation, validation and success messages have reviewed transl
   }
   assert.equal(messages.translateUi('Employee Nama Asli has been permanently deleted.', 'id'), 'Karyawan Nama Asli berhasil dihapus permanen.');
   assert.equal(messages.translateUi('Memuat Log Activity...', 'en'), 'Loading activity history...');
+});
+
+test('activity date range controls reset search, department, both dates and account pagination together', () => {
+  const state = [[account], false, '', 0, 'Nama', 'it', '2026-11-29', 3, null, 'activity', 1, 10, '2026-11-30'];
+  let stateIndex = 0;
+  const ui = { useUiText: () => text => text, Text: ({ children }) => children, DateText: () => null, LanguageInput: 'input' };
+  const { default: LogActivity } = load('../../app/smki/log-activity/index.tsx', {
+    react: { ...React, useEffect() {}, useMemo: factory => factory(), useRef: () => ({ current: null }),
+      useState(initial) { const index = stateIndex++; return [index in state ? state[index] : initial, value => { state[index] = value; }]; } },
+    '@/components/language': ui,
+    '@/components/history-pagination': { default: () => null },
+    '@/components/filter-select': { default: () => null },
+    '@/components/date-filter': { default: () => null },
+    '@/components/page-size-select': { default: () => null },
+    '@/components/page-content-skeleton': { default: () => null },
+    '@/lib/supabaseClient': { supabase: {} },
+    './data': {}, './scrollbar.module.css': { default: {} }, './model': model,
+  });
+  function find(node, predicate) {
+    if (!React.isValidElement(node)) return null;
+    if (predicate(node)) return node;
+    for (const child of React.Children.toArray(node.props.children)) { const match = find(child, predicate); if (match) return match; }
+    return null;
+  }
+  const render = () => { stateIndex = 0; return LogActivity({ active: true }); };
+  let tree = render();
+  find(tree, node => node.props.id === 'activity-end-date').props.onChange('2026-11-28');
+  assert.equal(state[7], 1);
+  tree = render();
+  assert.ok(find(tree, node => node.props.id === 'activity-date-error'));
+  assert.equal(find(tree, node => node.props.id === 'activity-start-date').props.invalid, true);
+  const reset = find(tree, node => node.type === 'button' && React.Children.toArray(node.props.children).some(child => React.isValidElement(child) && child.props.children === 'Reset'));
+  reset.props.onClick();
+  assert.deepEqual([state[4], state[5], state[6], state[12], state[7]], ['', '', '', '', 1]);
+  assert.equal(find(render(), node => node.props.id === 'activity-date-error'), null);
 });

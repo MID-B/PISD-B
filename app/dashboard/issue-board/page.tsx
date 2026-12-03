@@ -1,11 +1,13 @@
 "use client";
 
-import { DateText, Text, LanguageInput, useLanguage, useUiText } from '@/components/language';
+import { DateText, Text, LanguageInput, useLanguage, useUiText, useTranslatedText } from '@/components/language';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CalendarDays, Clock3, Search, RotateCcw, Table2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock3, Search, RotateCcw, Table2, X } from 'lucide-react';
 import HistoryPagination from '@/components/history-pagination';
 import FilterSelect from '@/components/filter-select';
+import DateFilter from '@/components/date-filter';
 import DashboardShell from '../dashboard-shell';
+import PageContentSkeleton from '@/components/page-content-skeleton';
 import styles from './scrollbar.module.css';
 import { fetchUniversalIssues } from './issue-data';
 import { AgingChart, DepartmentChart, DueDateChart, PriorityCharts } from './board-charts';
@@ -29,17 +31,12 @@ const columns: { key: SortColumn; label: string }[] = [
 
 function IssueDateInput({ value, label, error, onChange }: { value: string; label: string; error: string; onChange: (value: string) => void }) {
   const t = useUiText();
-  return <div title={t(label)} className={`relative flex h-10 shrink-0 items-center rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-2xs focus-within:border-purple-400 focus-within:ring-2 focus-within:ring-purple-100 ${value ? 'w-40 justify-between px-3.5' : 'w-10 justify-center'}`}>
-    {value && <span aria-hidden="true">{value.split('-').reverse().join('/')}</span>}
-    <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0" />
-    <LanguageInput type="date" aria-label={label} aria-invalid={Boolean(error)} aria-describedby={error ? 'issue-date-error' : undefined} value={value} onClick={(event) => {
-      try { event.currentTarget.showPicker?.(); } catch { /* Retain native date input support in browsers without a picker. */ }
-    }} onChange={(event) => onChange(event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [color-scheme:light]" />
-  </div>;
+  return <DateFilter id={label.includes('mulai') ? 'issue-start-date' : 'issue-end-date'} label={t(label)} value={value} invalid={Boolean(error)} describedBy={error ? 'issue-date-error' : undefined} onChange={onChange} />;
 }
 
 export default function IssueBoardPage() {
   const language = useLanguage();
+  const translatedText = useTranslatedText();
   const t = useUiText();
   const [issues, setIssues] = useState<ViewIssue[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,7 +91,9 @@ export default function IssueBoardPage() {
   const dateError = boardDateError(filters);
   const scope = useMemo(() => filterBoard(issues, filters), [issues, filters]);
   const summary = useMemo(() => summarizeBoard(scope, today), [scope, today]);
-  const tableRows = useMemo(() => sortBoard(searchBoard(scope, search), sort), [scope, search, sort]);
+  // Status cards retain the distribution across statuses; charts/table use the selected status.
+  const statusSummary = useMemo(() => summarizeBoard(filterBoard(issues, { ...filters, status: '' }), today), [issues, filters, today]);
+  const tableRows = useMemo(() => sortBoard(searchBoard(scope, search, issue => translatedText(issue.issue || '', [issue.pic_name ?? ''])), sort), [scope, search, sort, translatedText]);
   const totalPages = Math.max(1, Math.ceil(tableRows.length / pageSize));
   const page = Math.min(requestedPage, totalPages);
   const offset = (page - 1) * pageSize;
@@ -106,7 +105,7 @@ export default function IssueBoardPage() {
   const ready = !loading && !error && !dateError;
   const chartMessage = loading ? 'Memuat issue...' : error ? 'Data belum dapat ditampilkan.' : dateError;
   const count = (value: number) => loading ? '...' : !ready ? '-' : value.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB');
-  const share = (value: number) => summary.total ? Math.round(value / summary.total * 100) : 0;
+  const share = (value: number) => statusSummary.total ? Math.round(value / statusSummary.total * 100) : 0;
 
   function changeFilter(key: keyof BoardFilters, value: string) {
     setFilters((previous) => ({ ...previous, [key]: value })); setRequestedPage(1);
@@ -121,21 +120,23 @@ export default function IssueBoardPage() {
     setRequestedPage(1);
   }
 
+  if (loading) return <DashboardShell activePage="issue-board" fitViewport><PageContentSkeleton variant="issue-board" /></DashboardShell>;
+
   return <DashboardShell activePage="issue-board" fitViewport={!showTable}>
     <div className={showTable ? "space-y-3" : "mid-viewport-page space-y-3"}>
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700"><Text>Gagal memuat issue: </Text><Text dynamic>{error}</Text> <button type="button" onClick={() => setReload((value) => value + 1)} className="cursor-pointer underline"><Text>Coba lagi</Text></button></div>}
       <div aria-label="Issue Board overview" className="mid-issue-overview space-y-3">
         <section aria-label="Ringkasan status issue" className="mid-summary-cards grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
-          <div className="flex flex-col justify-between rounded-xl border border-blue-600 bg-blue-600 p-2.5 text-white">
+          <button type="button" data-testid="issue-status-total" aria-pressed={!filters.status} onClick={() => changeFilter('status', '')} className={`flex cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${!filters.status ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-800'}`}>
             <span className="font-[family-name:var(--font-poppins)] text-sm font-semibold"><Text>Total Issues</Text></span>
-            <strong className="my-1 text-[28px] font-bold leading-tight tabular-nums">{count(summary.total)}</strong>
-            <p className="text-xs text-blue-100">{count(summary.unresolved)} <Text>belum Done</Text><Text dynamic>{ready && summary.unknownStatus ? ` (${summary.unknownStatus} status lain)` : ''}</Text></p>
-          </div>
-          {summary.statuses.map((status) => <div key={status.name} style={{ backgroundColor: status.background, borderColor: `${status.color}40`, color: status.cardText }} className="flex flex-col justify-between rounded-xl border p-2.5">
+            <strong className="my-1 text-[28px] font-bold leading-tight tabular-nums">{count(statusSummary.total)}</strong>
+            <p className={`text-xs ${!filters.status ? 'text-blue-100' : 'text-slate-500'}`}>{count(statusSummary.unresolved)} <Text>belum Done</Text><Text dynamic>{ready && statusSummary.unknownStatus ? ` (${statusSummary.unknownStatus} status lain)` : ''}</Text></p>
+          </button>
+          {statusSummary.statuses.map((status) => <button type="button" key={status.name} data-testid={`issue-status-${status.name.toLowerCase().replaceAll(' ', '-')}`} aria-pressed={filters.status === status.name} onClick={() => changeFilter('status', status.name)} style={filters.status === status.name ? { backgroundColor: '#2563eb', borderColor: '#2563eb', color: '#fff' } : { backgroundColor: status.background, borderColor: `${status.color}40`, color: status.cardText }} className="flex cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
             <span className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: status.color }} /><Text dynamic>{status.label}</Text></span>
             <strong className="my-1 font-[family-name:var(--font-poppins)] text-[28px] font-bold leading-tight tabular-nums">{count(status.count)}</strong>
             <p className="text-xs"><Text dynamic>{ready ? `${share(status.count)}% dari total` : '-'}</Text></p>
-          </div>)}
+          </button>)}
         </section>
 
         <section aria-label="Filter Issue Board" className="mid-issue-filters flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs">
@@ -198,7 +199,7 @@ export default function IssueBoardPage() {
           return <tr key={`${issue.source}:${issue.reference_code}:${offset + index}`} onClick={() => setSelectedIssue(issue)} className="cursor-pointer hover:bg-slate-50/50 focus-within:bg-slate-50/50"><th scope="row" className="whitespace-nowrap px-3 py-3 font-semibold text-blue-700"><button type="button" aria-haspopup="dialog" aria-label={`Lihat detail ${issue.reference_code || 'issue'}`} onClick={(event) => { event.stopPropagation(); setSelectedIssue(issue); }} className="cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">{issue.reference_code || '-'}</button></th><td className="whitespace-nowrap px-3 py-3"><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: sourceColor(issue.source) }} />{issue.source || '-'}</span></td><td className="min-w-[240px] max-w-[360px] break-words px-3 py-3"><Text dynamic protect={[issue.pic_name ?? ""]}>{issue.issue || '-'}</Text></td><td className="whitespace-nowrap px-3 py-3">{issue.pic_name || issue.pic_id || '-'}</td><td className="whitespace-nowrap px-3 py-3"><DateText value={issue.date} time /></td><td className="whitespace-nowrap px-3 py-3"><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-sm" style={{ backgroundColor: priority.color }} /><Text dynamic>{priority.label}</Text></span></td><td className="whitespace-nowrap px-3 py-3"><DateText value={issue.due_date} />{overdue && <span className="mt-1 block text-xs text-rose-500"><Text>Overdue</Text></span>}</td><td className="whitespace-nowrap px-3 py-3"><span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold" style={{ color: status.color, backgroundColor: status.background, borderColor: `${status.color}40` }}><span aria-hidden="true" className="h-1 w-1 rounded-full bg-current" /><Text dynamic>{status.label}</Text></span></td></tr>;
         })}</tbody></table></div>
         </div>
-        {ready && <footer className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        {ready && <footer className="mt-3 px-1">
           <HistoryPagination
             total={tableRows.length}
             page={page}
@@ -218,7 +219,7 @@ export default function IssueBoardPage() {
         onClick={(event) => {
           if (event.target === event.currentTarget) dialogRef.current?.close();
         }}
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[540px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-[#253044] shadow-2xl backdrop:bg-slate-950/40"
+        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[540px] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-[#253044] shadow-2xl backdrop:bg-slate-950/40"
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-5 py-3">
           <h2 id="issue-dialog-title" className="text-base font-bold text-slate-900"><Text>Issue Details</Text></h2>
@@ -233,7 +234,7 @@ export default function IssueBoardPage() {
         </div>
 
         {selectedIssue && (
-          <div className="px-5 pb-5 pt-4">
+          <div className="min-w-0 px-5 pb-5 pt-4 [overflow-wrap:anywhere] [&_p]:whitespace-pre-wrap">
             <div className="border-b border-slate-100 pb-4">
               <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500"><Text>Issue</Text></p>
               <p className="text-base font-semibold leading-relaxed text-slate-900"><Text dynamic protect={[selectedIssue.pic_name ?? ""]}>{selectedIssue.issue || '-'}</Text></p>

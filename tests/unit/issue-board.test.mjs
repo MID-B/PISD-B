@@ -17,6 +17,16 @@ const filters = { source: '', status: '', priority: '', start: '', end: '' };
 const issue = (id, values = {}) => ({ source: 'HRMS', reference_code: id, issue: 'Issue contoh', description: 'Deskripsi asli', note: 'Note asli',
   date: '2026-11-15', status: 'Open', priority: 'High', due_date: '2026-11-18', pic_id: 'EMP-1', pic_name: 'Nama PIC', ...values });
 
+test('QA title search tolerates punctuation spacing and finds displayed translations across all rows', () => {
+  const rows = Array.from({ length: 25 }, (_, index) => issue(`TKT-${index}`));
+  rows.push(issue('QA', { issue: 'Meaporkan si A itu kinerjanya jelek di kantor ketika jam operasiona;l' }));
+  const before = JSON.stringify(rows);
+  assert.equal(board.searchBoard(rows, ' Meaporkan si A itu kinerjanya jelek di kantor ketika jam operasiona; l ')[0].reference_code, 'QA');
+  assert.equal(board.searchBoard(rows, 'reporting poor performance', row => row.reference_code === 'QA' ? 'Reporting poor performance' : row.issue)[0].reference_code, 'QA');
+  assert.equal(JSON.stringify(rows), before);
+  assert.equal(board.searchBoard(board.filterBoard(rows, { ...filters, source: 'CCR' }), 'Meaporkan').length, 0);
+});
+
 test('received date filter includes the full Jakarta day and combines source, status and priority', () => {
   const rows = [issue('start', { date: '2026-11-14T17:00:00Z', status: ' IN_PROGRESS ', priority: ' high ' }),
     issue('end', { date: '2026-11-15T16:59:59Z', status: 'In Progress' }),

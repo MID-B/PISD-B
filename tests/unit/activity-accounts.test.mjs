@@ -19,6 +19,48 @@ const profile = (id, name = 'Nama Sama') => ({ id, full_name: name, email: `${id
 const activity = (id, owner, timestamp, description = 'Deskripsi asli\nBaris kedua') => ({ id, register_id: owner, user_id: owner, description, ip_address: '127.0.0.1', browser: 'Chrome 131', created_at: timestamp });
 const session = (id, owner, date, login, logoutDate = null, logout = null) => ({ id, register_id: owner, nama: 'Nama Snapshot', email: `${owner}@example.com`, position: 'IT', departement: 'Information Technology', tanggal_login: date, waktu_login: login, tanggal_logout: logoutDate, waktu_logout: logout });
 
+test('activity range includes both full Jakarta days, combines filters and selects the newest matching event', () => {
+  const accounts = model.buildAccountHistories([profile('a', 'Mareta'), profile('b', 'Other')], [
+    activity('before', 'a', '2026-11-12T16:59:59.999Z'),
+    activity('start', 'a', '2026-11-12T17:00:00Z'),
+    activity('end', 'a', '2026-11-14T16:59:59.999Z'),
+    activity('after', 'a', '2026-11-14T17:00:00Z'),
+    activity('other', 'b', '2026-11-13T12:00:00Z'),
+  ], []);
+  const before = JSON.stringify(accounts);
+  const filters = { search: 'mareta', departmentId: 'it', startDate: '2026-11-13', endDate: '2026-11-14' };
+  const result = model.filterAccountSummaries(accounts, filters);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].lastEvent.id, 'activity:end');
+  assert.deepEqual(Array.from(accounts[0].activities.filter(row => model.dayMatchesRange(model.jakartaDay(row.created_at), filters.startDate, filters.endDate)), row => row.id), ['end', 'start']);
+  assert.equal(model.filterAccountSummaries(accounts, { ...filters, departmentId: 'other' }).length, 0);
+  assert.equal(model.filterAccountSummaries(accounts, { ...filters, startDate: '2026-11-15', endDate: '2026-11-16' })[0].lastEvent.id, 'activity:after');
+  assert.equal(JSON.stringify(accounts), before);
+});
+
+test('open-ended, single-day and invalid activity ranges have explicit behavior', () => {
+  const accounts = model.buildAccountHistories([profile('a')], [activity('1', 'a', '2026-11-13T12:00:00Z')], []);
+  assert.equal(model.filterAccountSummaries(accounts, { startDate: '2026-11-13' }).length, 1);
+  assert.equal(model.filterAccountSummaries(accounts, { endDate: '2026-11-12' }).length, 0);
+  assert.equal(model.filterAccountSummaries(accounts, { startDate: '2026-11-13', endDate: '2026-11-13' }).length, 1);
+  assert.equal(model.filterAccountSummaries(accounts).length, 1);
+  for (const [startDate, endDate] of [['2026-11-14', '2026-11-13'], ['2026-02-30', ''], ['', 'invalid']]) {
+    assert.ok(model.activityDateRangeError(startDate, endDate));
+    assert.equal(model.filterAccountSummaries(accounts, { startDate, endDate }).length, 0);
+  }
+  assert.equal(model.activityDateRangeError('2028-02-29', '2028-02-29'), '');
+  assert.equal(model.dayMatchesRange('', '2026-11-13', ''), false);
+});
+
+test('login range matches login or logout events and jumps to the first matching detail page', () => {
+  const records = Array.from({ length: 23 }, (_, i) => ({ ...session(String(i), 'a', i >= 13 ? '2026-11-13' : '2026-11-20', '09:00:00'), loginAt: null, logoutAt: null }));
+  const match = row => model.sessionMatchesRange(row, '2026-11-13', '2026-11-14');
+  assert.equal(model.firstMatchingPage(records, match, 10), 2);
+  assert.ok(model.detailPage(records, 2, 10).rows.some(match));
+  assert.equal(model.sessionMatchesRange(session('overnight', 'a', '2026-11-12', '22:00:00', '2026-11-13', '01:00:00'), '2026-11-13', '2026-11-14'), true);
+  assert.equal(model.sessionMatchesRange(session('spanning', 'a', '2026-11-12', '22:00:00', '2026-11-15', '01:00:00'), '2026-11-13', '2026-11-14'), false, 'no login or logout event occurred in the selected range');
+});
+
 test('one row per account uses account IDs, never shared names; descriptions remain verbatim', () => {
   const accounts = model.buildAccountHistories([profile('a'), profile('b')], [activity('1', 'a', '2026-11-13T10:00:00Z'), activity('2', 'a', '2026-11-12T10:00:00Z'), activity('3', 'b', '2026-11-11T10:00:00Z')], []);
   const rows = model.filterAccountSummaries(accounts);

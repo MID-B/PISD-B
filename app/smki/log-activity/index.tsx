@@ -2,15 +2,17 @@
 
 import { DateText, Text, LanguageInput, useUiText } from '@/components/language';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, RotateCcw, Search, X } from 'lucide-react';
+import { RotateCcw, Search, X } from 'lucide-react';
 import HistoryPagination from '@/components/history-pagination';
 import FilterSelect from '@/components/filter-select';
+import DateFilter from '@/components/date-filter';
 import PageSizeSelect from '@/components/page-size-select';
+import PageContentSkeleton from '@/components/page-content-skeleton';
 import styles from './scrollbar.module.css';
 import { supabase } from '@/lib/supabaseClient';
 import { loadAccountHistories } from './data';
 import {
-  detailPage, displayActivityDescription, filterAccountSummaries, firstMatchingPage, initials, jakartaDay, sessionMatchesDate,
+  detailPage, displayActivityDescription, filterAccountSummaries, firstMatchingPage, initials, jakartaDay, activityDateRangeError, dayMatchesRange, sessionMatchesRange,
   type AccountHistory,
 } from './model';
 
@@ -41,13 +43,14 @@ export default function LogActivity({ active }: { active: boolean }) {
   const [reload, setReload] = useState(0);
   const [search, setSearch] = useState('');
   const [departmentId, setDepartmentId] = useState('');
-  const [date, setDate] = useState('');
+  const [startDate, setStartDate] = useState('');
   const [requestedAccountPage, setRequestedAccountPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<HistoryTab>('activity');
   const [requestedPage, setRequestedPage] = useState(1);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [accountPageSize, setAccountPageSize] = useState<number | 'all'>(10);
+  const [endDate, setEndDate] = useState('');
 
   useEffect(() => {
     if (!active) return;
@@ -93,7 +96,12 @@ export default function LogActivity({ active }: { active: boolean }) {
     } else if (dialog?.open) dialog.close();
   }, [active, selectedId]);
 
-  const rows = useMemo(() => filterAccountSummaries(accounts, { search, departmentId, date }), [accounts, search, departmentId, date]);
+  const dateError = activityDateRangeError(startDate, endDate);
+  const hasDateRange = Boolean(startDate || endDate) && !dateError;
+  const matchesActivity = (activity: AccountHistory['activities'][number]) => dayMatchesRange(jakartaDay(activity.created_at), startDate, endDate);
+  const matchesSession = (session: AccountHistory['sessions'][number]) => sessionMatchesRange(session, startDate, endDate);
+  const rangeLabel = `${startDate ? startDate.split('-').reverse().join('/') : '\u2026'} \u2013 ${endDate ? endDate.split('-').reverse().join('/') : '\u2026'}`;
+  const rows = useMemo(() => filterAccountSummaries(accounts, { search, departmentId, startDate, endDate }), [accounts, search, departmentId, startDate, endDate]);
   const isShowAllAccounts = accountPageSize === 'all';
   const effectiveAccountPageSize = isShowAllAccounts
     ? Math.max(1, rows.length)
@@ -117,27 +125,29 @@ export default function LogActivity({ active }: { active: boolean }) {
   const loginPage = detailPage(selected?.sessions ?? [], requestedPage, LOGIN_PAGE_SIZE);
   const currentPage = tab === 'activity' ? activityPage : loginPage;
   const total = tab === 'activity' ? selected?.activities.length ?? 0 : selected?.sessions.length ?? 0;
-  const matchCount = !selected || !date ? 0 : tab === 'activity'
-    ? selected.activities.filter((activity) => jakartaDay(activity.created_at) === date).length
-    : selected.sessions.filter((session) => sessionMatchesDate(session, date)).length;
+  const matchCount = !selected || !hasDateRange ? 0 : tab === 'activity'
+    ? selected.activities.filter((activity) => matchesActivity(activity)).length
+    : selected.sessions.filter((session) => matchesSession(session)).length;
 
   function openAccount(account: AccountHistory) {
-    const activityMatch = (activity: AccountHistory['activities'][number]) => jakartaDay(activity.created_at) === date;
-    const showLogin = account.activities.length === 0 || Boolean(date && !account.activities.some(activityMatch)
-      && account.sessions.some((session) => sessionMatchesDate(session, date)));
+    const activityMatch = (activity: AccountHistory['activities'][number]) => matchesActivity(activity);
+    const showLogin = account.activities.length === 0 || Boolean(hasDateRange && !account.activities.some(activityMatch)
+      && account.sessions.some((session) => matchesSession(session)));
     setTab(showLogin ? 'login' : 'activity');
-    setRequestedPage(!date ? 1 : showLogin
-      ? firstMatchingPage(account.sessions, (session) => sessionMatchesDate(session, date), LOGIN_PAGE_SIZE)
+    setRequestedPage(!hasDateRange ? 1 : showLogin
+      ? firstMatchingPage(account.sessions, (session) => matchesSession(session), LOGIN_PAGE_SIZE)
       : firstMatchingPage(account.activities, activityMatch, ACTIVITY_PAGE_SIZE));
     setSelectedId(account.id);
   }
   function changeTab(next: HistoryTab) {
     setTab(next);
-    if (!selected || !date) { setRequestedPage(1); return; }
+    if (!selected || !hasDateRange) { setRequestedPage(1); return; }
     setRequestedPage(next === 'activity'
-      ? firstMatchingPage(selected.activities, (activity) => jakartaDay(activity.created_at) === date, ACTIVITY_PAGE_SIZE)
-      : firstMatchingPage(selected.sessions, (session) => sessionMatchesDate(session, date), LOGIN_PAGE_SIZE));
+      ? firstMatchingPage(selected.activities, (activity) => matchesActivity(activity), ACTIVITY_PAGE_SIZE)
+      : firstMatchingPage(selected.sessions, (session) => matchesSession(session), LOGIN_PAGE_SIZE));
   }
+
+  if (loading && accounts.length === 0) return <div hidden={!active} className="min-h-0 flex-1 overflow-auto bg-[#f1f3fc] px-4 py-5 sm:px-6"><PageContentSkeleton variant="log-activity" /></div>;
 
   return (
     <div hidden={!active} className="min-h-0 flex-1 overflow-auto bg-[#f1f3fc] px-4 py-5 sm:px-6">
@@ -147,15 +157,13 @@ export default function LogActivity({ active }: { active: boolean }) {
           <LanguageInput type="search" aria-label={t("Cari akun berdasarkan nama atau email")} placeholder="Search by Employee's Name or Email" value={search} onChange={(event) => { setSearch(event.target.value); setRequestedAccountPage(1); }} className="h-10 w-full rounded-xl border border-transparent bg-[#f1f3fe] pl-10 pr-4 text-xs font-medium text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:bg-white focus:outline-none" />
         </div>
         <FilterSelect label="Filter departemen" value={departmentId} onChange={(value) => { setDepartmentId(value); setRequestedAccountPage(1); }} options={[{ value: '', label: <Text>All Department</Text> }, ...departments.map((department) => ({ value: department.id, label: <Text dynamic>{department.name}</Text> }))]} wrapperClassName="w-full text-xs sm:w-56" className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 shadow-2xs" />
-        <div className={`relative flex h-10 shrink-0 items-center rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-2xs focus-within:border-slate-300 focus-within:ring-2 focus-within:ring-slate-200 ${date ? 'w-40 justify-between px-3.5' : 'w-10 justify-center'}`}>
-          {date && <span aria-hidden="true">{date.split('-').reverse().join('/')}</span>}
-          <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <LanguageInput type="date" aria-label={t("Filter Date")} value={date} onClick={(event) => {
-            try { event.currentTarget.showPicker?.(); } catch { /* Keep native date input available when the browser cannot open its picker. */ }
-          }} onChange={(event) => { setDate(event.target.value); setRequestedAccountPage(1); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [color-scheme:light]" />
+        <div role="group" aria-label={t('Date Range')} className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2"><span className="text-xs text-slate-500"><Text>Tanggal Mulai</Text></span><DateFilter id="activity-start-date" label={t('Tanggal Mulai')} value={startDate} invalid={Boolean(dateError)} describedBy={dateError ? 'activity-date-error' : undefined} onChange={(value) => { setStartDate(value); setRequestedAccountPage(1); }} /></div>
+          <div className="flex items-center gap-2"><span className="text-xs text-slate-500"><Text>Tanggal Akhir</Text></span><DateFilter id="activity-end-date" label={t('Tanggal Akhir')} value={endDate} invalid={Boolean(dateError)} describedBy={dateError ? 'activity-date-error' : undefined} onChange={(value) => { setEndDate(value); setRequestedAccountPage(1); }} /></div>
         </div>
-        <button type="button" onClick={() => { setSearch(''); setDepartmentId(''); setDate(''); setRequestedAccountPage(1); }} className="flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-transparent px-3.5 text-xs font-semibold text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-purple-600 focus-visible:outline-2 focus-visible:outline-blue-500"><RotateCcw aria-hidden="true" className="h-3.5 w-3.5" /><Text>Reset</Text></button>
+        <button type="button" onClick={() => { setSearch(''); setDepartmentId(''); setStartDate(''); setEndDate(''); setRequestedAccountPage(1); }} className="flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-transparent px-3.5 text-xs font-semibold text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-purple-600 focus-visible:outline-2 focus-visible:outline-blue-500"><RotateCcw aria-hidden="true" className="h-3.5 w-3.5" /><Text>Reset</Text></button>
       </div>
+      {dateError && <p id="activity-date-error" role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"><Text>{dateError}</Text></p>}
       {error && <div role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"><Text>Gagal memuat Log Activity: </Text><Text dynamic>{error}</Text> <button type="button" onClick={() => setReload((value) => value + 1)} className="cursor-pointer underline"><Text>Coba lagi</Text></button></div>}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table aria-label={t("Daftar akun Log Activity")} className="w-full min-w-[850px] table-fixed border-collapse text-left text-xs text-slate-800 [&_td]:px-4 [&_td]:py-4 [&_th]:px-4 [&_th]:py-3">
@@ -164,7 +172,7 @@ export default function LogActivity({ active }: { active: boolean }) {
             <tr><th scope="col"><Text>EMPLOYEE&apos;S NAME</Text></th><th scope="col"><Text>DEPARTMENT</Text></th><th scope="col"><Text>LAST ACTIVITY</Text></th><th scope="col" aria-sort="descending"><Text>LAST DATE</Text></th><th scope="col"><Text>STATUS</Text></th></tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={5} role="status"><Text>Memuat Log Activity...</Text></td></tr> : rows.length === 0 ? <tr><td colSpan={5} className="text-slate-500"><Text dynamic>{error ? 'Data belum dapat ditampilkan.' : 'Tidak ada akun dengan aktivitas sesuai filter.'}</Text></td></tr> : visibleAccounts.map((account) => <tr key={account.id} onClick={() => openAccount(account)} className="cursor-pointer border-b border-slate-100 last:border-b-0 hover:bg-slate-50 focus-within:bg-slate-50">
+            {loading ? <tr><td colSpan={5} role="status"><Text>Memuat Log Activity...</Text></td></tr> : rows.length === 0 ? <tr><td colSpan={5} className="text-slate-500"><Text dynamic>{error || dateError ? 'Data belum dapat ditampilkan.' : 'Tidak ada akun dengan aktivitas sesuai filter.'}</Text></td></tr> : visibleAccounts.map((account) => <tr key={account.id} onClick={() => openAccount(account)} className="cursor-pointer border-b border-slate-100 last:border-b-0 hover:bg-slate-50 focus-within:bg-slate-50">
               <td><button type="button" aria-haspopup="dialog" aria-label={`${t("Lihat riwayat")} ${account.name}`} onClick={(event) => { event.stopPropagation(); openAccount(account); }} className="flex w-full cursor-pointer items-center gap-2.5 rounded text-left font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-300 text-[11px] text-slate-700">{initials(account.name)}</span><span className="break-words">{account.name}</span></button></td>
               <td className="break-words font-semibold text-slate-700"><Text dynamic>{account.department}</Text></td>
               <td className="whitespace-pre-wrap break-words"><Text dynamic protect={[account.name, account.email]}>{displayActivityDescription(account.lastEvent.description)}</Text></td>
@@ -218,20 +226,20 @@ export default function LogActivity({ active }: { active: boolean }) {
                 <button id="account-activity-tab" type="button" role="tab" aria-selected={tab === 'activity'} aria-controls="account-history-panel" onClick={() => changeTab('activity')} className={`cursor-pointer border-b-2 px-2 py-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-500 ${tab === 'activity' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500'}`}><Text>Activity (</Text>{selected.activities.length})</button>
                 <button id="account-login-tab" type="button" role="tab" aria-selected={tab === 'login'} aria-controls="account-history-panel" onClick={() => changeTab('login')} className={`cursor-pointer border-b-2 px-2 py-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-500 ${tab === 'login' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500'}`}><Text>Login History (</Text>{selected.sessions.length})</button>
               </div>
-              {date && <p role="status" className="my-2 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] text-slate-900">{matchCount} <Text>sesuai filter tanggal </Text>{date}</p>}
+              {hasDateRange && <p role="status" className="my-2 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] text-slate-900">{matchCount} <Text>sesuai filter tanggal </Text>{rangeLabel}</p>}
             </div>
             <div id="account-history-panel" role="tabpanel" aria-labelledby={tab === 'activity' ? 'account-activity-tab' : 'account-login-tab'} tabIndex={0} className={`${styles.scrollbar} min-h-0 flex-1 overflow-auto focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-blue-500`}>
               {tab === 'activity' ? <table aria-label={t("Riwayat aktivitas akun")} className="w-full min-w-[580px] table-fixed border-collapse text-left text-xs [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-3">
                 <colgroup><col className="w-[19%]" /><col className="w-[15%]" /><col className="w-[40%]" /><col className="w-[26%]" /></colgroup>
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-slate-600"><tr className="border-b border-slate-200"><th scope="col"><Text>IP ADDRESS</Text></th><th scope="col"><Text>BROWSER</Text></th><th scope="col"><Text>DESCRIPTION</Text></th><th scope="col"><Text>DATE TIME</Text></th></tr></thead>
                 <tbody>{activityPage.rows.length ? activityPage.rows.map((activity) => {
-                  const highlighted = Boolean(date && jakartaDay(activity.created_at) === date);
+                  const highlighted = Boolean(hasDateRange && matchesActivity(activity));
                   return <tr key={activity.id} className={`border-b border-slate-200 ${highlighted ? 'bg-amber-100' : 'bg-white'}`}><td className={`break-words ${highlighted ? 'shadow-[inset_4px_0_0_#2563eb]' : ''}`}>{activity.ip_address || '-'}</td><td className="break-words">{activity.browser}</td><td className="whitespace-pre-wrap break-words"><Text dynamic protect={[selected.name, selected.email]}>{displayActivityDescription(activity.description)}</Text></td><td><DateText value={activity.created_at} time /></td></tr>;
                 }) : <tr><td colSpan={4} className="text-slate-500"><Text>Belum ada aktivitas.</Text></td></tr>}</tbody>
               </table> : <table aria-label={t("Riwayat login akun")} className="w-full min-w-[420px] table-fixed border-collapse text-left text-xs [&_td]:px-4 [&_td]:py-4 [&_th]:px-4 [&_th]:py-3">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-slate-600"><tr className="border-b border-slate-200"><th scope="col"><Text>LOGIN</Text></th><th scope="col"><Text>LOGOUT</Text></th></tr></thead>
                 <tbody>{loginPage.rows.length ? loginPage.rows.map((session) => {
-                  const highlighted = sessionMatchesDate(session, date);
+                  const highlighted = hasDateRange && matchesSession(session);
                   return <tr key={session.id} className={`border-b border-slate-200 ${highlighted ? 'bg-amber-100' : 'bg-white'}`}><td className={highlighted ? 'shadow-[inset_4px_0_0_#2563eb]' : ''}><DateText value={session.loginAt} time /></td><td><DateText value={session.logoutAt} time /></td></tr>;
                 }) : <tr><td colSpan={2} className="text-slate-500"><Text>Belum ada riwayat login.</Text></td></tr>}</tbody>
               </table>}

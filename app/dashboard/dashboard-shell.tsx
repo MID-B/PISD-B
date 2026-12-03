@@ -41,6 +41,7 @@ const positionLabels: Record<string, string> = {
 
 type HeaderProfile = { name: string; position: string };
 const guestProfile: HeaderProfile = { name: 'Guest', position: 'Belum login' };
+let lastHeaderProfile: { userId: string; profile: HeaderProfile } | null = null;
 
 function getJakartaDateString(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -400,7 +401,7 @@ export default function DashboardShell({
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
-  const [profile, setProfile] = useState<HeaderProfile>({ name: 'Memuat…', position: '' });
+  const [profile, setProfile] = useState<HeaderProfile>(() => lastHeaderProfile?.profile ?? { name: 'Memuat…', position: '' });
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
 
   // FIX: sidebar kebuka default cuma di layar laptop (>=1024px). HP & tablet pakai overlay.
@@ -461,6 +462,13 @@ export default function DashboardShell({
   useEffect(() => {
     let disposed = false;
     let revision = 0;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (lastHeaderProfile && session?.user.id !== lastHeaderProfile.userId)) {
+        ++revision;
+        lastHeaderProfile = null;
+        setProfile(guestProfile);
+      }
+    });
 
     if (typeof window !== 'undefined') {
       const today = getJakartaDateString();
@@ -473,7 +481,7 @@ export default function DashboardShell({
         void supabase.auth.signOut().finally(() => {
           window.location.replace('/login?reason=day_changed');
         });
-        return;
+        return () => { disposed = true; ++revision; subscription.unsubscribe(); };
       }
 
       if (!lastLoginDate) {
@@ -491,6 +499,7 @@ export default function DashboardShell({
         } = await supabase.auth.getUser();
         if (!isCurrent()) return;
         if (error || !user) {
+          lastHeaderProfile = null;
           setProfile(guestProfile);
           return;
         }
@@ -501,8 +510,9 @@ export default function DashboardShell({
             typeof metadataName === 'string' && metadataName.trim()
               ? metadataName.trim()
               : user.email || 'Pengguna',
-          position: positionLabels[user.user_metadata?.position_id] || 'Pengguna',
+          position: positionLabels[user.user_metadata?.position_id] || '',
         };
+        if (lastHeaderProfile?.userId === user.id) fallback = lastHeaderProfile.profile;
         setProfile(fallback);
 
         const query = supabase.from('b2_register').select('full_name, position_id');
@@ -512,10 +522,12 @@ export default function DashboardShell({
         ).maybeSingle();
         if (!isCurrent()) return;
         if (!profileError && data) {
-          setProfile({
+          const resolvedProfile = {
             name: data.full_name?.trim() || fallback.name,
-            position: positionLabels[data.position_id] || fallback.position,
-          });
+            position: positionLabels[data.position_id] || fallback.position || 'Pengguna',
+          };
+          lastHeaderProfile = { userId: user.id, profile: resolvedProfile };
+          setProfile(resolvedProfile);
         }
       } catch {
         if (isCurrent()) setProfile(fallback);
@@ -528,12 +540,13 @@ export default function DashboardShell({
     return () => {
       disposed = true;
       ++revision;
+      subscription.unsubscribe();
     };
   }, []);
 
   const displayName = profile.name === 'Memuat…' ? 'Memuat…' : profile.name.trim() || 'Guest';
   const initial = displayName.charAt(0).toUpperCase() || 'G';
-  const roleLabel = profile.position || 'Pengguna';
+  const roleLabel = profile.position || '…';
   const currentBreadcrumb = breadcrumbLabels[activePage];
   const breadcrumbs =
     activePage === 'profile'

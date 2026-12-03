@@ -75,10 +75,13 @@ export function filterBoard(issues: ViewIssue[], filters: BoardFilters) {
     && (!filters.priority || priorityKey(issue.priority) === filters.priority)
     && (!filters.start || Boolean(issueDay(issue.date) && issueDay(issue.date) >= filters.start && issueDay(issue.date) <= filters.end)));
 }
-export function searchBoard(issues: ViewIssue[], search: string) {
-  const term = search.trim().toLocaleLowerCase('id-ID');
-  return issues.filter((issue) => !term || [issue.reference_code, issue.issue]
-    .some((value) => value?.toLocaleLowerCase('id-ID').includes(term)));
+export function normalizeIssueSearch(value: string) {
+  return value.normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[\p{P}\p{Z}\s]+/gu, '');
+}
+export function searchBoard(issues: ViewIssue[], search: string, displayedTitle?: (issue: ViewIssue) => string) {
+  const term = normalizeIssueSearch(search);
+  return issues.filter((issue) => !term || [issue.reference_code, issue.issue, displayedTitle?.(issue)]
+    .some((value) => value && normalizeIssueSearch(value).includes(term)));
 }
 export type SortColumn = 'reference_code' | 'source' | 'issue' | 'pic_name' | 'date' | 'priority' | 'due_date' | 'status';
 export type BoardSort = { column: SortColumn; ascending: boolean };

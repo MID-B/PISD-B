@@ -103,6 +103,24 @@ export function sessionMatchesDate(session: LoginSession, date: string): boolean
   return Boolean(date) && (session.tanggal_login === date || session.tanggal_logout === date);
 }
 
+export function activityDateRangeError(start = '', end = ''): string {
+  const valid = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day)
+    && Number.isFinite(Date.parse(`${day}T00:00:00Z`))
+    && new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
+  if ((start && !valid(start)) || (end && !valid(end))) return 'Tanggal tidak valid.';
+  return start && end && start > end ? 'Tanggal akhir tidak boleh sebelum tanggal mulai.' : '';
+}
+
+export function dayMatchesRange(day: string | null, start = '', end = ''): boolean {
+  if (!day || activityDateRangeError(start, end)) return false;
+  return (!start || day >= start) && (!end || day <= end);
+}
+
+export function sessionMatchesRange(session: LoginSession, start = '', end = ''): boolean {
+  // A session matches when it has a login or logout event in the selected range.
+  return dayMatchesRange(session.tanggal_login, start, end) || dayMatchesRange(session.tanggal_logout, start, end);
+}
+
 export function initials(name: string): string {
   return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join('').toUpperCase() || '?';
 }
@@ -161,13 +179,16 @@ export function buildAccountHistories(profiles: AccountProfile[], activities: St
   return [...accounts.values()];
 }
 
-export function filterAccountSummaries(accounts: AccountHistory[], { search = '', departmentId = '', date = '' } = {}): AccountSummary[] {
+export function filterAccountSummaries(accounts: AccountHistory[], { search = '', departmentId = '', date = '', startDate = date, endDate = date }: {
+  search?: string; departmentId?: string; date?: string; startDate?: string; endDate?: string;
+} = {}): AccountSummary[] {
+  if (activityDateRangeError(startDate, endDate)) return [];
   const term = search.trim().toLocaleLowerCase('id-ID');
   const results: AccountSummary[] = [];
   for (const account of accounts) {
     if (term && ![account.name, account.email].some((value) => value.toLocaleLowerCase('id-ID').includes(term))) continue;
     if (departmentId && (account.departmentId || `name:${account.department}`) !== departmentId) continue;
-    const lastEvent = account.events.find((event) => !date || jakartaDay(event.createdAt) === date);
+    const lastEvent = account.events.find((event) => (!startDate && !endDate) || dayMatchesRange(jakartaDay(event.createdAt), startDate, endDate));
     if (lastEvent) results.push({ ...account, lastEvent });
   }
   return results.sort((a, b) => Date.parse(b.lastEvent.createdAt) - Date.parse(a.lastEvent.createdAt) || a.id.localeCompare(b.id));
