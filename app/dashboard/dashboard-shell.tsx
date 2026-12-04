@@ -297,7 +297,7 @@ export function Sidebar({
               ANDIMA
             </span>
             <span className="text-[12px] font-normal leading-[16px] text-[rgba(217,226,252,0.8)]">
-              <Text>Logistics Suite</Text>
+              Logistics Suite
             </span>
           </div>
         </div>

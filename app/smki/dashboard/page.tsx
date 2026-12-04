@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Text, LanguageSwitcher, useUiText, getUiText } from "@/components/language";
+import { Text, LanguageInput, LanguageSwitcher, useUiText, getUiText } from "@/components/language";
 import ProfileContent from "@/components/profile/ProfileContent";
 import LogActivity from "@/app/smki/log-activity";
 import SmkiSidebar from "@/components/smki-sidebar";
@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { IT_DEPARTMENT_ID } from "@/lib/activity";
 import { logoutWithActivity, trackActivity, trackActivityAndWait } from "@/query/activity";
 import SmkiDashboardSkeleton from './skeleton';
+
 
 const FONT_HEADING = "'Poppins', sans-serif";
 const FONT_BODY = "'Inter', sans-serif";
@@ -315,6 +316,8 @@ function SmkiPillLanguageSwitcher() {
 
 function SmkiDashboardInner() {
   const t = useUiText();
+  const isId = t("All Status") !== "All Status";
+  const tr = (en: string, id: string) => (isId ? id : en);
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -331,6 +334,8 @@ function SmkiDashboardInner() {
   const [historySearch, setHistorySearch] = useState("");
   const [isDeptDropdownOpen, setIsDeptDropdownOpen] = useState(false);
   const deptDropdownRef = React.useRef<HTMLDivElement>(null);
+  const historyBodyRef = React.useRef<HTMLDivElement>(null);
+  const [maxVisibleRows, setMaxVisibleRows] = useState(4);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -366,6 +371,33 @@ function SmkiDashboardInner() {
       setIsSidebarOpen(true);
     }
   }, []);
+
+  useEffect(() => {
+    const el = historyBodyRef.current;
+    if (!el) return;
+
+    const calculateFitRows = () => {
+      if (window.innerWidth < 640) {
+        setMaxVisibleRows(5);
+        return;
+      }
+      const containerHeight = el.clientHeight;
+      const headerHeight = 36;
+      const rowHeight = 37;
+      const available = containerHeight - headerHeight;
+      const fitCount = Math.max(1, Math.floor(available / rowHeight));
+      setMaxVisibleRows(fitCount);
+    };
+
+    calculateFitRows();
+    const observer = new ResizeObserver(calculateFitRows);
+    observer.observe(el);
+    window.addEventListener("resize", calculateFitRows);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", calculateFitRows);
+    };
+  }, [subView, isLoading]);
 
   const notify = (msg: string) => {
     setSuccessMessage(msg);
@@ -539,21 +571,27 @@ function SmkiDashboardInner() {
     const trimmedPass = accountPassword.trim();
 
     if (!trimmedEmail) {
-      errors.email = "Email perusahaan wajib diisi.";
+      errors.email = tr("Company email is required.", "Email perusahaan wajib diisi.");
     } else if (!trimmedEmail.includes("@andima.co.id") || !/^[^\s@]+@andima\.co\.id$/.test(trimmedEmail)) {
-      errors.email = "Email harus menggunakan domain @andima.co.id.";
+      errors.email = tr("Email must use the @andima.co.id domain.", "Email harus menggunakan domain @andima.co.id.");
     } else if (trimmedEmail.length > 30) {
-      errors.email = "Email maksimal 30 karakter.";
+      errors.email = tr("Email address must not exceed 30 characters.", "Email maksimal 30 karakter.");
     }
 
     if (!trimmedPass) {
-      errors.password = "Password wajib diisi.";
+      errors.password = tr("Password is required.", "Password wajib diisi.");
     } else if (trimmedPass.length <= 8 || trimmedPass.length >= 15) {
-      errors.password = "Password harus lebih dari 8 karakter dan kurang dari 15 karakter.";
+      errors.password = tr(
+        "Password must be more than 8 and less than 15 characters.",
+        "Password harus lebih dari 8 karakter dan kurang dari 15 karakter."
+      );
     } else {
       const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).+$/;
       if (!passwordRegex.test(trimmedPass)) {
-        errors.password = "Password harus mengombinasikan huruf, angka, dan karakter spesial.";
+        errors.password = tr(
+          "Password must contain letters, numbers, and special characters.",
+          "Password harus mengombinasikan huruf, angka, dan karakter spesial."
+        );
       }
     }
 
@@ -589,21 +627,21 @@ function SmkiDashboardInner() {
       });
 
       if (error) {
-        setFormErrors({ general: "Gagal membuat akun di database: " + error.message });
+        setFormErrors({ general: "Failed to create account in database: " + error.message });
         setIsSubmitting(false);
         return;
       }
 
       await trackActivity(
         "Create",
-        `Membuat akun karyawan baru ${selectedCandidate.fullName} (${trimmedEmail}).`
+        `Creating new employee account ${selectedCandidate.fullName} (${trimmedEmail}).`
       );
 
       await fetchDashboardData();
-      notify(`Akun ${selectedCandidate.fullName} (${trimmedEmail}) berhasil dibuat.`);
+      notify(`Account ${selectedCandidate.fullName} (${trimmedEmail}) has been successfully created.`);
       setSelectedCandidate(null);
     } catch {
-      setFormErrors({ general: "Terjadi kesalahan sistem saat membuat akun." });
+      setFormErrors({ general: "A system error occurred while creating the account." });
     } finally {
       setIsSubmitting(false);
     }
@@ -636,7 +674,7 @@ function SmkiDashboardInner() {
     return matchDept && matchQuery;
   });
 
-  const compactHistory = filteredHistory;
+  const compactHistory = filteredHistory.slice(0, maxVisibleRows);
 
   return (
     <main
@@ -914,7 +952,7 @@ function SmkiDashboardInner() {
                                   className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#155DFC] hover:bg-[#0f48c7] active:scale-95 text-white text-[10.5px] font-bold transition-all cursor-pointer shrink-0"
                                 >
                                   <span>+</span>
-                                  <span><Text>Buat Akun</Text></span>
+                                  <span>{tr("Create Account", "Buat Akun")}</span>
                                 </button>
                               </div>
                             </div>
@@ -932,7 +970,7 @@ function SmkiDashboardInner() {
             </div>
 
             {/* RINGKASAN RIWAYAT PEMBUATAN AKUN (COMPACT HELICOPTER VIEW) */}
-            <div className="shrink-0 bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div className="shrink-0 sm:shrink sm:flex-1 min-h-[300px] sm:min-h-[160px] bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col">
               <div className="px-4 py-3 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h2
@@ -1014,13 +1052,16 @@ function SmkiDashboardInner() {
                     type="text"
                     value={historySearch}
                     onChange={(e) => setHistorySearch(e.target.value)}
-                    placeholder="Cari nama, ID, email..."
+                    placeholder={tr("Search by Name, ID, or Email", "Cari berdasarkan Nama, ID, atau Email")}
                     className="h-8 w-full sm:w-auto px-3 rounded-xl border border-slate-200 bg-white text-[11.5px] text-slate-700 placeholder-slate-400 outline-none focus:border-blue-400 sm:min-w-[190px]"
                   />
                 </div>
               </div>
 
-              <div className="w-full max-w-full overflow-auto max-h-[clamp(180px,32vh,420px)] bg-[#FFFFFF]">
+              <div
+                ref={historyBodyRef}
+                className="flex-1 min-h-0 w-full max-w-full overflow-x-auto overflow-y-hidden bg-[#FFFFFF]"
+              >
                 <table
                   className="w-full min-w-[760px] table-fixed border-collapse text-left bg-[#FFFFFF]"
                   style={{ backgroundColor: "#FFFFFF" }}
@@ -1153,10 +1194,10 @@ function SmkiDashboardInner() {
                   style={{ fontFamily: FONT_HEADING }}
                   className="text-lg font-extrabold text-slate-900 m-0"
                 >
-                  <Text>Aktivasi & Buat Akun Karyawan</Text>
+                  <Text>{tr("Activate & Create Employee Account", "Aktivasi & Buat Akun Karyawan")}</Text>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5 mb-0">
-                  <Text>Data pribadi bersifat read-only. Isi email (@andima.co.id) dan password (8-15 karakter).</Text>
+                  <Text>{tr("Personal data is read-only. Fill in email (@andima.co.id) and password (8-15 characters).", "Data pribadi bersifat read-only. Isi email (@andima.co.id) dan password (8-15 karakter).")}</Text>
                 </p>
               </div>
               <button
@@ -1174,12 +1215,12 @@ function SmkiDashboardInner() {
                   style={{ fontFamily: FONT_HEADING }}
                   className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400"
                 >
-                  <Text>Data Pribadi Karyawan (Read-Only)</Text>
+                  <Text>{tr("Employee Personal Data (Read-Only)", "Data Pribadi Karyawan (Read-Only)")}</Text>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
-                    Full Name
+                    <Text>{tr("Full Name", "Nama Lengkap")}</Text>
                   </label>
                   <input
                     type="text"
@@ -1193,7 +1234,7 @@ function SmkiDashboardInner() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
-                      Email
+                      <Text>{tr("Email", "Email")}</Text>
                     </label>
                     <input
                       type="text"
@@ -1205,7 +1246,7 @@ function SmkiDashboardInner() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
-                      Phone Number
+                      <Text>{tr("Phone Number", "Nomor Telepon")}</Text>
                     </label>
                     <input
                       type="text"
@@ -1220,7 +1261,7 @@ function SmkiDashboardInner() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
-                      Position Title
+                      <Text>{tr("Position Title", "Jabatan")}</Text>
                     </label>
                     <input
                       type="text"
@@ -1232,7 +1273,7 @@ function SmkiDashboardInner() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
-                      Department
+                      <Text>{tr("Department", "Departemen")}</Text>
                     </label>
                     <input
                       type="text"
@@ -1251,11 +1292,11 @@ function SmkiDashboardInner() {
                     style={{ fontFamily: FONT_HEADING }}
                     className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
                   >
-                    Email Perusahaan (@andima.co.id) <span className="text-red-500">*</span>
+                    <Text>{tr("Company Email", "Email Perusahaan")}</Text> (@andima.co.id) <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="nama.karyawan@andima.co.id"
+                    placeholder="employee.name@andima.co.id"
                     value={accountEmail}
                     onChange={(e) => {
                       setAccountEmail(e.target.value);
@@ -1267,7 +1308,7 @@ function SmkiDashboardInner() {
                   />
                   {formErrors.email && (
                     <span className="text-red-500 text-[11px] font-semibold mt-1 block">
-                      {formErrors.email}
+                      <Text dynamic>{formErrors.email}</Text>
                     </span>
                   )}
                 </div>
@@ -1277,11 +1318,11 @@ function SmkiDashboardInner() {
                     style={{ fontFamily: FONT_HEADING }}
                     className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
                   >
-                    Password <span className="text-red-500">*</span>
+                    <Text>{tr("Password", "Kata Sandi")}</Text> <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="password"
-                    placeholder="8-15 karakter (huruf, angka, simbol)"
+                    placeholder={tr("8-15 characters (letters, numbers, symbols)", "8-15 karakter (huruf, angka, simbol)")}
                     value={accountPassword}
                     onChange={(e) => {
                       setAccountPassword(e.target.value);
@@ -1293,11 +1334,11 @@ function SmkiDashboardInner() {
                   />
                   {formErrors.password ? (
                     <span className="text-red-500 text-[11px] font-semibold mt-1 block">
-                      {formErrors.password}
+                      <Text dynamic>{formErrors.password}</Text>
                     </span>
                   ) : (
                     <span className="text-slate-400 text-[11px] mt-1 block">
-                      Harus lebih dari 8 karakter dan kurang dari 15 karakter, mengandung huruf, angka, dan simbol.
+                      <Text>{tr("Must be between 8 and 15 characters, containing letters, numbers, and symbols.", "Harus lebih dari 8 karakter dan kurang dari 15 karakter, mengandung huruf, angka, dan simbol.")}</Text>
                     </span>
                   )}
                 </div>
@@ -1305,7 +1346,7 @@ function SmkiDashboardInner() {
 
               {formErrors.general && (
                 <div className="p-3 rounded-xl border border-red-300 bg-red-50 text-red-600 text-xs font-semibold">
-                  {formErrors.general}
+                  <Text dynamic>{formErrors.general}</Text>
                 </div>
               )}
 
@@ -1316,7 +1357,7 @@ function SmkiDashboardInner() {
                   style={{ fontFamily: FONT_HEADING }}
                   className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold cursor-pointer"
                 >
-                  <Text>Batal</Text>
+                  <Text>{tr("Cancel", "Batal")}</Text>
                 </button>
                 <button
                   type="submit"
@@ -1324,7 +1365,7 @@ function SmkiDashboardInner() {
                   style={{ fontFamily: FONT_HEADING }}
                   className="py-2.5 px-4 rounded-xl bg-[#155DFC] hover:bg-[#0f48c7] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
                 >
-                  {isSubmitting ? <Text>Menyimpan...</Text> : <Text>Aktifkan Akun</Text>}
+                  {isSubmitting ? <Text>{tr("Saving...", "Menyimpan...")}</Text> : <Text>{tr("Activate Account", "Aktifkan Akun")}</Text>}
                 </button>
               </div>
             </form>

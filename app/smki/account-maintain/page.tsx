@@ -8,6 +8,7 @@ import HistoryPagination from "@/components/history-pagination";
 import { supabase } from "@/lib/supabaseClient";
 import { IT_DEPARTMENT_ID } from "@/lib/activity";
 import { logoutWithActivity, trackActivity, trackActivityAndWait } from "@/query/activity";
+import AccountMaintainSkeleton from './skeleton';
 
 const FONT_HEADING = "'Poppins', sans-serif";
 const FONT_BODY = "'Inter', sans-serif";
@@ -633,14 +634,7 @@ function AccountMaintainInner() {
   };
 
   if (isLoading) {
-    return (
-      <div
-        className="h-screen w-screen bg-[#07111f] text-white flex items-center justify-center"
-        style={{ fontFamily: FONT_HEADING }}
-      >
-        <Text>Loading Account Maintains...</Text>
-      </div>
-    );
+  return <AccountMaintainSkeleton />;
   }
 
   return (
@@ -912,11 +906,25 @@ function AccountMaintainInner() {
           </div>
 
             <div className="w-full rounded-[6px] border border-slate-200 bg-white">
-              
               {/* AREA SCROLL HORIZONTAL KHUSUS ISI TABEL */}
               <div className="w-full overflow-x-auto rounded-t-[6px]">
-                <div style={{ minWidth: "760px" }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1.3fr 1.1fr 1.1fr 0.8fr", alignItems: "center", padding: "10px 16px", background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700, fontFamily: FONT_HEADING, letterSpacing: "0.5px", borderBottom: "1px solid #e2e8f0" }}>
+                <div className="min-w-[880px]">
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "1.4fr 1.3fr 1.2fr 1.1fr 0.75fr",
+                      columnGap: "16px",
+                      alignItems: "center",
+                      padding: "10px 16px",
+                      background: "#f8fafc",
+                      color: "#64748b",
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      fontFamily: FONT_HEADING,
+                      letterSpacing: "0.5px",
+                      borderBottom: "1px solid #e2e8f0",
+                    }}
+                  >
                     <div><Text>{"EMPLOYEE'S NAME"}</Text></div>
                     <div><Text>E-MAIL</Text></div>
                     <div><Text>DEPARTMENT</Text></div>
@@ -926,37 +934,92 @@ function AccountMaintainInner() {
 
                   {currentEmployees.length > 0 ? (
                     currentEmployees.map((employee) => (
-                      <div key={employee.id} style={{ display: "grid", gridTemplateColumns: "1.3fr 1.3fr 1.1fr 1.1fr 0.8fr", alignItems: "center", padding: "12px 16px", borderBottom: "1px solid #f1f5f9", fontSize: "12px", fontFamily: FONT_BODY, color: !employee.isActive ? "#94a3b8" : "#1e293b", background: "#ffffff" }}>
-
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px", fontWeight: 600 }}>
-                          <span style={{ width: "26px", height: "26px", borderRadius: "50%", background: "#cbd5e1", color: "#334155", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: 700, fontFamily: FONT_HEADING, flexShrink: 0 }}>
+                      <div
+                        key={employee.id}
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "1.4fr 1.3fr 1.2fr 1.1fr 0.75fr",
+                          columnGap: "16px",
+                          alignItems: "center",
+                          padding: "12px 16px",
+                          borderBottom: "1px solid #f1f5f9",
+                          fontSize: "12px",
+                          fontFamily: FONT_BODY,
+                          color: !employee.isActive ? "#94a3b8" : "#1e293b",
+                          background: "#ffffff",
+                        }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 font-semibold">
+                          <span
+                            style={{
+                              width: "26px",
+                              height: "26px",
+                              borderRadius: "50%",
+                              background: "#cbd5e1",
+                              color: "#334155",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: "11px",
+                              fontWeight: 700,
+                              fontFamily: FONT_HEADING,
+                              flexShrink: 0,
+                            }}
+                          >
                             {employee.initial}
                           </span>
-                          <span>{employee.name}</span>
+                          <span title={employee.name} className="truncate">
+                            {employee.name}
+                          </span>
                         </div>
 
-                        <div style={{ color: "#64748b", wordBreak: "break-all", paddingRight: "8px" }}>{employee.email}</div>
+                        <div
+                          title={employee.email}
+                          className="min-w-0 truncate text-[#64748b]"
+                        >
+                          {employee.email}
+                        </div>
 
-                        <div style={{ fontWeight: 500, color: "#334155" }}>
+                        <div
+                          title={employee.department}
+                          className="min-w-0 truncate font-medium text-[#334155]"
+                        >
                           <Text dynamic>{employee.department}</Text>
                         </div>
 
-                        <div style={{ fontWeight: 500, color: "#334155" }}>
+                        <div
+                          title={employee.position}
+                          className="min-w-0 truncate font-medium text-[#334155]"
+                        >
                           <Text dynamic>{employee.position}</Text>
                         </div>
 
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "12px" }}>
-                          <button onClick={() => handleOpenEdit(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title={t("Edit")}>
+                        <div className="flex items-center justify-center gap-3 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(employee)}
+                            style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }}
+                            title={t("Edit")}
+                          >
                             <EditIcon />
                           </button>
-                          <button onClick={() => handleOpenStatusConfirm(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title={employee.isActive ? t("Deactivate") : t("Activate")}>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenStatusConfirm(employee)}
+                            style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }}
+                            title={employee.isActive ? t("Deactivate") : t("Activate")}
+                          >
                             <DisableIcon active={employee.isActive} />
                           </button>
-                          <button onClick={() => handleOpenDeleteConfirm(employee)} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} title={t("Delete Employee")}>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDeleteConfirm(employee)}
+                            style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }}
+                            title={t("Delete Employee")}
+                          >
                             <DeleteIcon />
                           </button>
                         </div>
-
                       </div>
                     ))
                   ) : (
@@ -1226,13 +1289,7 @@ function AccountMaintainInner() {
 
 export default function AccountMaintainPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="flex h-screen items-center justify-center bg-[#07111f] text-white">
-          <Text>Loading Account Maintains...</Text>
-        </main>
-      }
-    >
+    <Suspense fallback={<AccountMaintainSkeleton />}>
       <AccountMaintainInner />
     </Suspense>
   );

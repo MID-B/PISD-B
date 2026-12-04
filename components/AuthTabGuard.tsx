@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import MidDashboardSkeleton from '@/app/dashboard/skeleton';
+import SmkiDashboardSkeleton from '@/app/smki/dashboard/skeleton';
+import AccountMaintainSkeleton from '@/app/smki/account-maintain/skeleton';
 
 export default function AuthTabGuard({
   children,
@@ -10,6 +13,7 @@ export default function AuthTabGuard({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
@@ -53,11 +57,19 @@ export default function AuthTabGuard({
   }, [router]);
 
   if (isChecking) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        Loading...
-      </div>
-    );
+    if (pathname?.startsWith('/dashboard')) {
+      return <MidDashboardSkeleton />;
+    }
+
+    if (pathname?.startsWith('/smki/account-maintain')) {
+      return <AccountMaintainSkeleton />;
+    }
+
+    if (pathname?.startsWith('/smki')) {
+      return <SmkiDashboardSkeleton />;
+    }
+
+    return null;
   }
 
   return <>{children}</>;
