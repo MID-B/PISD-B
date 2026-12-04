@@ -1,5 +1,6 @@
 
 import { supabase } from "@/lib/supabaseClient";
+import { useNeonLoginHistory } from "@/lib/mid-data-source";
 
 const LOGIN_LOG_SESSION_KEY = "b3_log_login_id";
 const LOG_TIME_ZONE = "Asia/Jakarta";
@@ -113,6 +114,21 @@ export async function fetchLoginLogs({
 }
 
 export async function recordLogin(): Promise<void> {
+  if (useNeonLoginHistory) {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error || !session) throw new Error('Sesi login tidak ditemukan.');
+    const response = await fetch('/api/login-log', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    if (response.ok) {
+      const { id } = await response.json() as { id: string };
+      if (typeof window !== 'undefined') window.sessionStorage.setItem(LOGIN_LOG_SESSION_KEY, id);
+      return;
+    }
+    if (response.status !== 409) throw new Error('Gagal menyimpan riwayat login.');
+  }
+
   const {
     data: { user },
     error: userError,
@@ -201,6 +217,17 @@ export async function recordLogin(): Promise<void> {
 
 export async function recordLogout(): Promise<void> {
   try {
+    if (useNeonLoginHistory) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const response = await fetch('/api/login-log/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (response.ok && typeof window !== 'undefined') window.sessionStorage.removeItem(LOGIN_LOG_SESSION_KEY);
+      return;
+    }
+
     const {
       data: { user },
       error: userError,

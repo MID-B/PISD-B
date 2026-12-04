@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardShell from './dashboard-shell';
+import { NeonMidPreview } from './neon-preview-context';
 import SalesPerformanceTrend, { useSalesPerformanceTrend } from './sales-performance-trend';
 import { useDashboardIssues } from './dashboard-issue-table';
 import { supabase } from '@/lib/supabaseClient';
+import { useNeonMidReads } from '@/lib/mid-data-source';
+import { fetchMidReport, type MidDashboardSummary } from './fetch-mid-report';
 import { Text, useUiText } from '@/components/language';
 import MidDashboardSkeleton from './skeleton';
 
@@ -28,8 +31,9 @@ const HINT_TEXT = 'text-[clamp(9.5px,0.55rem+0.2vh,11px)] leading-tight line-cla
 
 export default function SalesPerformance() {
   const router = useRouter();
-  const trend = useSalesPerformanceTrend();
-  const issueBoard = useDashboardIssues();
+  const neonSession = useContext(NeonMidPreview);
+  const trend = useSalesPerformanceTrend(false, neonSession);
+  const issueBoard = useDashboardIssues(neonSession);
   const t = useUiText();
   const isIndonesian = t('Active Customers') !== 'Active Customers';
 
@@ -38,10 +42,11 @@ export default function SalesPerformance() {
   const [totalKpiCount, setTotalKpiCount] = useState<number>(0);
   const [activeCustomers, setActiveCustomers] = useState<number>(0);
   const [completedTasksCount, setCompletedTasksCount] = useState<number>(0);
-  const [totalProfitVal, setTotalProfitVal] = useState<number>(0);
-  const [totalOutstandingVal, setTotalOutstandingVal] = useState<number>(0);
+  const [totalProfitVal, setTotalProfitVal] = useState<number | null>(useNeonMidReads ? null : 0);
+  const [totalOutstandingVal, setTotalOutstandingVal] = useState<number | null>(useNeonMidReads ? null : 0);
   const [highRiskAlertCount, setHighRiskAlertCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [dashboardError, setDashboardError] = useState(false);
 
   const totalIssuesCount = issueBoard.issues.length;
   const urgentCount = issueBoard.issues.filter((item: any) => {
@@ -51,8 +56,23 @@ export default function SalesPerformance() {
   }).length;
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchDashboardData() {
       try {
+        if (neonSession || useNeonMidReads) {
+          const summary = await fetchMidReport<MidDashboardSummary>('/api/sales-trend-preview?report=dashboard', controller.signal, neonSession);
+          if (controller.signal.aborted) return;
+          setTotalEmployees(summary.employees);
+          setRequireEmployeeCount(summary.vacancies);
+          setTotalKpiCount(summary.kpis);
+          setActiveCustomers(summary.customers);
+          setCompletedTasksCount(summary.completedTasks);
+          setTotalProfitVal(summary.profit);
+          setTotalOutstandingVal(summary.outstanding);
+          setHighRiskAlertCount(summary.highRisk);
+          return;
+        }
+
         const { data: empData, error: empErr } = await supabase
           .from('b2_register')
           .select('id');
@@ -132,18 +152,22 @@ export default function SalesPerformance() {
           setHighRiskAlertCount(highRiskCount);
         }
       } catch (err) {
+        if (controller.signal.aborted) return;
+        if (neonSession || useNeonMidReads) setDashboardError(true);
         console.error('Gagal mengambil data dashboard:', err);
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
     void fetchDashboardData();
-  }, [router]);
+    return () => controller.abort();
+  }, [router, neonSession]);
 
   if (isLoading) {
     return <MidDashboardSkeleton />;
   }
+  if (dashboardError) return <p role="alert" className="rounded-lg bg-rose-50 p-4 text-rose-700"><Text>Data belum dapat ditampilkan.</Text></p>;
 
   return (
     <DashboardShell activePage="dashboard">
@@ -222,7 +246,7 @@ export default function SalesPerformance() {
                   <Text>Total Profit</Text>
                 </span>
                 <span className={`${BIG_NUMBER} text-[#18C7C0]`}>
-                  {formatRupiah(totalProfitVal)}
+                  {totalProfitVal === null ? '—' : formatRupiah(totalProfitVal)}
                 </span>
                 <span className={`${HINT_TEXT} text-[#18C7C0]/80`}>
                   <Text>Akumulasi laba</Text>
@@ -234,7 +258,7 @@ export default function SalesPerformance() {
                   <Text>Outstanding Pay</Text>
                 </span>
                 <span className={`${BIG_NUMBER} text-[#18C7C0]`}>
-                  {formatRupiah(totalOutstandingVal)}
+                  {totalOutstandingVal === null ? '—' : formatRupiah(totalOutstandingVal)}
                 </span>
                 <span className={`${HINT_TEXT} text-[#18C7C0]/80`}>
                   <Text>Tagihan belum terbayar</Text>
@@ -300,7 +324,7 @@ export default function SalesPerformance() {
           {/* 4. ISSUE BOARD & TOTAL EMPLOYEES */}
           <div className="lg:col-span-3 flex flex-col gap-1.5 min-w-0">
             <Link
-              href="/dashboard/issue-board"
+              href={neonSession ? '/auth/neon?view=issue-board' : '/dashboard/issue-board'}
               className={`${CARD_BASE} bg-white hover:bg-rose-50/30 text-slate-800 border border-rose-200 shadow-2xs transition-colors`}
             >
               <div className="flex items-center justify-between gap-1.5">

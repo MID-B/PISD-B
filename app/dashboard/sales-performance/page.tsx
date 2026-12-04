@@ -1,10 +1,11 @@
 'use client';
 
 import { Text, LanguageInput, useLanguage, useUiText } from '@/components/language';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Table2, Search, X } from 'lucide-react';
 import HistoryPagination from '@/components/history-pagination';
 import DashboardShell from '../dashboard-shell';
+import { NeonMidPreview } from '../neon-preview-context';
 import PageContentSkeleton from '@/components/page-content-skeleton';
 import { OutstandingPaymentsTable, useOutstandingPayments, type OutstandingSort, type OutstandingSortColumn } from '../outstanding-payments';
 import SalesPerformanceTrend, { useSalesPerformanceTrend } from '../sales-performance-trend';
@@ -12,13 +13,15 @@ import { compactRupiah, matchesOutstandingSearch, summarizeSales } from './summa
 
 const panelClass = 'min-w-0 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs';
 const summaryCardClass = 'flex flex-col justify-between rounded-xl border p-2.5';
+const previewNeon = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_NEON_SALES_PREVIEW === '1';
 
 export default function SalesPerformance() {
-  const trend = useSalesPerformanceTrend();
+  const neonSession = useContext(NeonMidPreview);
+  const trend = useSalesPerformanceTrend(previewNeon, neonSession);
   const language = useLanguage();
   const t = useUiText();
   const formatMoney = (value: number | null) => compactRupiah(value, language);
-  const { rows, tableLoading, tableError, retry } = useOutstandingPayments();
+  const { rows, tableLoading, tableError, retry } = useOutstandingPayments(undefined, neonSession);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');

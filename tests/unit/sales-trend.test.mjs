@@ -20,10 +20,14 @@ function loadTrend({ period = '3', start = '', end = '' } = {}) {
   });
   runInNewContext(outputText, {
     exports, Intl, Date,
-    require: name => name === 'react' ? {
-      useState: initial => [index < states.length ? states[index++] : initial, () => {}],
-      useEffect() {},
-    } : name === '@/lib/i18n/messages' ? { localizeMonthLabel: value => value } : name === '@/components/language' ? languageUi : name === '@/components/date-filter' ? { default: () => null } : name === '@/components/filter-select' ? { default: () => null } : name === '@/lib/supabaseClient' ? { supabase: {} } : name === 'recharts' ? {} : require(name),
+    require: name => {
+      if (name === '@/lib/mid-data-source') return { useNeonMidReads: false };
+      if (name === './fetch-mid-report') return {};
+      return name === 'react' ? {
+        useState: initial => [index < states.length ? states[index++] : initial, () => {}],
+        useEffect() {},
+      } : name === '@/lib/i18n/messages' ? { localizeMonthLabel: value => value } : name === '@/components/language' ? languageUi : name === '@/components/date-filter' ? { default: () => null } : name === '@/components/filter-select' ? { default: () => null } : name === '@/lib/supabaseClient' ? { supabase: {} } : name === 'recharts' ? {} : require(name);
+    },
   });
   return exports;
 }

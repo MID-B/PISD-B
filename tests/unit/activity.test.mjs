@@ -14,7 +14,7 @@ function load(file, imports = {}, globals = {}) {
   const exports = {};
   runInNewContext(outputText, {
     exports, require: (name) => name in imports ? imports[name] : require(name),
-    Headers, Request, Response, AbortSignal, console: quietConsole, ...globals,
+    Headers, Request, Response, AbortSignal, console: quietConsole, process: { env: {} }, ...globals,
   }, { filename: file });
   return exports;
 }
@@ -36,7 +36,7 @@ test('search removes filter syntax and descriptions redact secrets', () => {
   assert.equal(activity.sanitizeActivityDescription('x'.repeat(600)).length, 500);
 });
 
-function api({ valid = true, failInsert = false, databaseCode = '23503', authCode = 'session_not_found', failLogout = false } = {}) {
+function api({ valid = true, failInsert = false, databaseCode = '23503', authCode = 'session_not_found', failLogout = false, neon = false } = {}) {
   const writes = [];
   const operations = [];
   let signedOut = false;
@@ -53,7 +53,11 @@ function api({ valid = true, failInsert = false, databaseCode = '23503', authCod
   const route = load('app/api/activity/route.ts', {
     '@/lib/activity': activity, '@/lib/get-client-ip': ip,
     '@/lib/supabaseAdmin': { getSupabaseAdmin: () => admin },
-  });
+    '@/lib/neon': { getNeonDatabase: () => ({ $executeRaw: async (sql, ...values) => {
+      operations.push('neon-insert');
+      writes.push({ sql: sql.join('?'), values });
+    } }) },
+  }, { process: { env: { NEXT_PUBLIC_NEON_ACTIVITY_READS: neon ? '1' : '0' } } });
   return { route, writes, operations };
 }
 function request(body, authenticated = true, headers = {}) {
@@ -96,6 +100,17 @@ test('failure diagnostics expose only safe codes, never raw database details', a
   assert.equal(JSON.stringify(body).includes('secret diagnostic detail'), false);
   const unsafe = await api({ failInsert: true, databaseCode: 'token=private' }).route.POST(request({ action: 'Open', description: 'Membuka halaman' }));
   assert.equal((await unsafe.json()).code, 'ACTIVITY_INSERT_ERROR');
+});
+
+test('Neon activity writes the verified Supabase actor after logout revocation', async () => {
+  const { route, writes, operations } = api({ neon: true });
+  const response = await route.POST(request({
+    action: 'Logout', description: 'Keluar password=private', logoutScope: 'local', user_id: 'spoof',
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(operations.join(','), 'validate,logout,neon-insert');
+  assert.ok(writes[0].sql.includes('INSERT INTO public.b1_activity'));
+  assert.deepEqual(writes[0].values, ['verified-user', 'verified-user', 'verified-user', 'Logout', 'Keluar password=[REDACTED]', null, null]);
 });
 
 test('401 identifies missing or revoked sessions without exposing tokens', async () => {

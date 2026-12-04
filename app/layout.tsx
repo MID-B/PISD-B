@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="id" className={`${poppins.variable} ${inter.variable}`}>
       <body className="font-sans antialiased">
-        <LanguageProvider><SessionHeartbeat />{children}</LanguageProvider>
+        <LanguageProvider>{process.env.NEON_AUTH_PREVIEW !== '1' && <SessionHeartbeat />}{children}</LanguageProvider>
       </body>
     </html>
   );

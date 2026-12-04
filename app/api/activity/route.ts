@@ -49,6 +49,19 @@ export async function POST(request: Request) {
     }
 
     stage = 'insert';
+    if (process.env.NEXT_PUBLIC_NEON_ACTIVITY_READS === '1' || process.env.NEXT_PUBLIC_NEON_ACTIVITY_EVENTS === '1') {
+      const { getNeonDatabase } = await import('@/lib/neon');
+      await getNeonDatabase().$executeRaw`
+        INSERT INTO public.b1_activity (user_id, register_id, action, description, ip_address, user_agent)
+        VALUES (${user.id}::uuid, (
+          SELECT id FROM public.b2_register
+          WHERE auth_user_id = ${user.id}::uuid OR (auth_user_id IS NULL AND id = ${user.id}::uuid)
+          ORDER BY auth_user_id NULLS LAST LIMIT 1
+        ), ${body.action}, ${sanitizeActivityDescription(body.description)},
+          ${getClientIp(request.headers)}::inet, ${request.headers.get('user-agent')})
+      `;
+      return Response.json({ success: true }, { status: 201 });
+    }
     const { error } = await supabaseAdmin.from('b1_activity').insert({
       user_id: user.id,
       register_id: user.id,

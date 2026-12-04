@@ -1,12 +1,14 @@
 "use client";
 
 import { DateText, Text, LanguageInput, useLanguage, useUiText, useTranslatedText } from '@/components/language';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Clock3, Search, RotateCcw, Table2, X } from 'lucide-react';
 import HistoryPagination from '@/components/history-pagination';
 import FilterSelect from '@/components/filter-select';
 import DateFilter from '@/components/date-filter';
 import DashboardShell from '../dashboard-shell';
+import { NeonMidPreview } from '../neon-preview-context';
+import { fetchMidReport } from '../fetch-mid-report';
 import PageContentSkeleton from '@/components/page-content-skeleton';
 import styles from './scrollbar.module.css';
 import { fetchUniversalIssues } from './issue-data';
@@ -35,6 +37,7 @@ function IssueDateInput({ value, label, error, onChange }: { value: string; labe
 }
 
 export default function IssueBoardPage() {
+  const neonSession = useContext(NeonMidPreview);
   const language = useLanguage();
   const translatedText = useTranslatedText();
   const t = useUiText();
@@ -59,7 +62,9 @@ export default function IssueBoardPage() {
     async function loadIssues() {
       setLoading(true); setError('');
       try {
-        const result = await fetchUniversalIssues(controller.signal);
+        const result = neonSession
+          ? { data: await fetchMidReport<ViewIssue[]>('/api/issue-board', controller.signal, true), error: null }
+          : await fetchUniversalIssues(controller.signal);
         if (result.error) throw result.error;
         if (!controller.signal.aborted) {
           setIssues(result.data ?? []);
@@ -73,7 +78,7 @@ export default function IssueBoardPage() {
     }
     void loadIssues();
     return () => controller.abort();
-  }, [reload]);
+  }, [neonSession, reload]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setToday(currentIssueDay()), 60_000);

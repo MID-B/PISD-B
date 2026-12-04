@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+import { useNeonLoginHistory } from '@/lib/mid-data-source';
 
 export const runtime = 'nodejs';
 
@@ -19,6 +20,15 @@ export async function POST(request: Request) {
     const { data: { user }, error: authError } = await admin.auth.getUser(token);
     if (authError || !user) {
       return Response.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
+    }
+    if (useNeonLoginHistory) {
+      const { data: profile, error } = await admin.from('b2_register')
+        .select('id, is_active').eq('id', user.id).maybeSingle();
+      if (error) return Response.json({ error: 'Gagal membaca status akun.' }, { status: 503 });
+      if (!profile || profile.is_active === false) return Response.json({ success: true, logged: false });
+      const { heartbeatNeonLogin } = await import('@/lib/neon-login-log');
+      const logged = await heartbeatNeonLogin(profile.id, request.headers.get('x-resume-login-session') === 'true');
+      if (logged) return Response.json({ success: true, logged });
     }
 
     // b3_log_login.register_id stores b2_register.id, not necessarily Auth's user.id.

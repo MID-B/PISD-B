@@ -6,12 +6,14 @@ import { Text, LanguageInput, useLanguage, useUiText } from '@/components/langua
 import { localizeMonthLabel } from '@/lib/i18n/messages';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { useNeonMidReads } from '@/lib/mid-data-source';
+import { fetchMidReport } from './fetch-mid-report';
 import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
 
 type Report = { period_month: string; total_revenue: number | null; total_profit: number | null };
 export const monthLabel = (value: string) => new Date(value + 'T00:00:00+07:00').toLocaleDateString('id-ID', { month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
 
-export function useSalesPerformanceTrend() {
+export function useSalesPerformanceTrend(previewNeon = false, neonSession = false) {
   const [period, setPeriod] = useState('3'); // '3', '6', 'ytd'
   const [selectedYear, setSelectedYear] = useState<string>('2026');
   const [selectedMonth, setSelectedMonth] = useState<string>('2026-05');
@@ -28,6 +30,12 @@ export function useSalesPerformanceTrend() {
     async function loadChart() {
       setChartLoading(true); setChartError(''); setReports([]);
       try {
+        if (neonSession || useNeonMidReads || previewNeon) {
+          const reports = await fetchMidReport<Report[]>('/api/sales-trend-preview', controller.signal, neonSession);
+          if (!controller.signal.aborted) setReports(reports);
+          return;
+        }
+
         const result: Report[] = [];
         for (let offset = 0; ; offset += 500) {
           const { data, error } = await supabase.from('b1_linechart')
@@ -44,7 +52,7 @@ export function useSalesPerformanceTrend() {
     }
     void loadChart();
     return () => controller.abort();
-  }, [reload]);
+  }, [previewNeon, neonSession, reload]);
 
   const latest = reports.at(-1)?.period_month;
   const latestYear = latest?.slice(0, 4);

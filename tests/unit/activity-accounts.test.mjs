@@ -180,7 +180,12 @@ test('reader fetches all database batches using SELECT only, without changing st
     };
     return query;
   } };
-  const reader = load('app/smki/log-activity/data.ts', { '@/lib/supabaseClient': { supabase }, '@/query/activity': { formatUserAgent: () => { browserParses++; return 'Chrome 131'; } }, './model': model });
+  const reader = load('app/smki/log-activity/data.ts', {
+    '@/lib/supabaseClient': { supabase },
+    '@/lib/mid-data-source': { useNeonActivityReads: false },
+    '@/query/activity': { formatUserAgent: () => { browserParses++; return 'Chrome 131'; } },
+    './model': model,
+  });
   const accounts = await reader.loadAccountHistories(new AbortController().signal);
   assert.equal(accounts[0].activities.length, 2501);
   assert.equal(new Set(accounts[0].activities.map(row => row.id)).size, 2501);

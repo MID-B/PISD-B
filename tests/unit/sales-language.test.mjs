@@ -24,6 +24,8 @@ for (const language of ['id', 'en']) {
     const t = text => messages.translateUi(text, language) ?? text;
     const { OutstandingPaymentsTable } = load('../../app/dashboard/outstanding-payments.tsx', {
       '@/lib/supabaseClient': { supabase: {} },
+      '@/lib/mid-data-source': { useNeonMidReads: false },
+      './fetch-mid-report': {},
       '@/components/language': {
         useLanguage: () => language,
         useUiText: () => t,

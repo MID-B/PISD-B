@@ -77,6 +77,8 @@ for (const language of ['id', 'en']) {
       '@/components/page-size-select': { default: () => null },
       '@/components/history-pagination': { default: () => null },
       '../dashboard-shell': { default: ({ children }) => children },
+      '../neon-preview-context': { NeonMidPreview: React.createContext(false) },
+      '../fetch-mid-report': { fetchMidReport: () => {} },
       './scrollbar.module.css': { default: {} },
       './issue-data': { fetchUniversalIssues: () => {} },
       './board-model': board,
@@ -120,7 +122,7 @@ test('status cards keep totals stable and synchronize highlight, dropdown, table
   const state = [rows, false, '', 0, { source: '', status: '', priority: '', start: '', end: '' }, '', { column: 'date', ascending: false }, 4, 10, true, '2026-11-15', null];
   let index = 0;
   const { default: Page } = load('../../app/dashboard/issue-board/page.tsx', {
-    react: { ...React, useEffect() {}, useRef: () => ({ current: null }), useMemo: fn => fn(), useState(initial) {
+    react: { ...React, useContext: () => false, useEffect() {}, useRef: () => ({ current: null }), useMemo: fn => fn(), useState(initial) {
       const key = index++;
       return [key in state ? state[key] : initial, value => { state[key] = typeof value === 'function' ? value(state[key]) : value; }];
     } },
@@ -130,6 +132,8 @@ test('status cards keep totals stable and synchronize highlight, dropdown, table
     '@/components/date-filter': { default: () => null },
     '@/components/history-pagination': { default: () => null },
     '../dashboard-shell': { default: ({ children }) => children },
+    '../neon-preview-context': { NeonMidPreview: React.createContext(false) },
+    '../fetch-mid-report': { fetchMidReport: () => {} },
     './scrollbar.module.css': { default: {} }, './issue-data': {}, './board-model': board,
     './board-charts': Object.fromEntries(['AgingChart', 'DepartmentChart', 'DueDateChart', 'PriorityCharts'].map(key => [key, () => null])),
   });

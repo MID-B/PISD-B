@@ -5,28 +5,34 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { fetchUniversalIssues, type UniversalIssue } from './issue-board/issue-data';
 import { priorityStyle, sourceColor, formatIssueDate as formatDate } from './issue-board/board-model';
+import { fetchMidReport } from './fetch-mid-report';
 
-export function useDashboardIssues() {
+export function useDashboardIssues(neonSession = false) {
   const [issues, setIssues] = useState<UniversalIssue[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const controller = new AbortController();
     async function load() {
       setLoading(true);
       setError('');
       try {
-        const result = await fetchUniversalIssues();
+        const result = neonSession
+          ? { data: await fetchMidReport<UniversalIssue[]>('/api/issue-board', controller.signal, true), error: null }
+          : await fetchUniversalIssues(controller.signal);
+        if (controller.signal.aborted) return;
         if (result.error) throw result.error;
         setIssues(result.data || []);
       } catch (err: any) {
-        setError(err?.message || 'Gagal memuat issue');
+        if (!controller.signal.aborted) setError(err?.message || 'Gagal memuat issue');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     void load();
-  }, []);
+    return () => controller.abort();
+  }, [neonSession]);
 
   return { issues, loading, error };
 }

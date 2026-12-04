@@ -7,6 +7,7 @@ import SmkiSidebar from "@/components/smki-sidebar";
 import HistoryPagination from "@/components/history-pagination";
 import { supabase } from "@/lib/supabaseClient";
 import { IT_DEPARTMENT_ID } from "@/lib/activity";
+import { useNeonActivityEvents } from "@/lib/mid-data-source";
 import { logoutWithActivity, trackActivity, trackActivityAndWait } from "@/query/activity";
 import AccountMaintainSkeleton from './skeleton';
 
@@ -292,14 +293,34 @@ function AccountMaintainInner() {
   }, []);
 
   const fetchEmployees = async () => {
-    const { data, error } = await supabase
+    const accountsQuery = () => supabase
       .from("b2_register")
       .select(
         "id, employee_id, full_name, email, phone, departement_id, position_id, employment_status, is_active, created_at"
       )
       .order("created_at", { ascending: false });
+    let data: Awaited<ReturnType<typeof accountsQuery>>["data"] = null;
+    if (useNeonActivityEvents) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        try {
+          const response = await fetch("/api/smki/accounts", {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            cache: "no-store",
+          });
+          if (response.ok) data = await response.json();
+        } catch {
+          // The existing RLS-protected read remains available if the API cannot load.
+        }
+      }
+    }
+    if (!data) {
+      const result = await accountsQuery();
+      if (result.error) return;
+      data = result.data;
+    }
 
-    if (error || !data) return;
+    if (!data) return;
 
     setEmployees(
       data.map((item) => {

@@ -4,6 +4,8 @@ import { DateText, Text, useLanguage, useUiText } from '@/components/language';
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowDownUp } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { useNeonMidReads } from '@/lib/mid-data-source';
+import { fetchMidReport } from './fetch-mid-report';
 
 type Outstanding = {
   outstanding_row_id: string; customer: string | null; job_number: string | null;
@@ -14,7 +16,7 @@ export type OutstandingSortColumn = 'customer' | 'job_number';
 export type OutstandingSort = { column: OutstandingSortColumn; direction: 'ascending' | 'descending' } | null;
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 });
 
-export function useOutstandingPayments(limit?: number) {
+export function useOutstandingPayments(limit?: number, neonSession = false) {
   const [rows, setRows] = useState<Outstanding[]>([]);
   const [total, setTotal] = useState(0);
   const [tableLoading, setTableLoading] = useState(true);
@@ -26,6 +28,15 @@ export function useOutstandingPayments(limit?: number) {
     async function load() {
       setTableLoading(true); setTableError(''); setRows([]); setTotal(0);
       try {
+        if (neonSession || useNeonMidReads) {
+          const reports = await fetchMidReport<Outstanding[]>('/api/sales-trend-preview?report=outstanding', controller.signal, neonSession);
+          if (!controller.signal.aborted) {
+            setRows(limit === undefined ? reports : reports.slice(0, limit));
+            setTotal(reports.length);
+          }
+          return;
+        }
+
         const result: Outstanding[] = [];
         const pageSize = limit ?? 500;
         let totalCount = 0;
@@ -50,7 +61,7 @@ export function useOutstandingPayments(limit?: number) {
     }
     void load();
     return () => controller.abort();
-  }, [limit, reload]);
+  }, [limit, neonSession, reload]);
 
   return { rows, total, tableLoading, tableError, retry: () => setReload((value) => value + 1) };
 }

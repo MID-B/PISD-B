@@ -1,12 +1,13 @@
 'use client';
 
 import { Text, LanguageSwitcher as BaseLanguageSwitcher, useUiText } from '@/components/language';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { trackActivityAndWait } from '@/query/activity';
 import { Bell, ChevronDown, LayoutGrid, Menu } from 'lucide-react';
+import { NeonMidPreview } from './neon-preview-context';
 
 type DashboardShellProps = {
   activePage: 'dashboard' | 'sales-performance' | 'issue-board' | 'profile';
@@ -392,7 +393,13 @@ export function Sidebar({
   );
 }
 
-export default function DashboardShell({
+export default function DashboardShell(props: DashboardShellProps) {
+  const neonSession = useContext(NeonMidPreview);
+  if (neonSession) return <div className="min-w-0">{props.children}</div>;
+  return <SupabaseDashboardShell {...props} />;
+}
+
+function SupabaseDashboardShell({
   activePage,
   headerActions,
   children,

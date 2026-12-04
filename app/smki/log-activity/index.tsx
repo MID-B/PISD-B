@@ -35,7 +35,7 @@ function Status({ online, isActive }: { online: boolean; isActive: boolean }) {
   </span>;
 }
 
-export default function LogActivity({ active }: { active: boolean }) {
+export default function LogActivity({ active, source = 'supabase' }: { active: boolean; source?: 'supabase' | 'neon' }) {
   const t = useUiText();
   const [accounts, setAccounts] = useState<AccountHistory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +60,7 @@ export default function LogActivity({ active }: { active: boolean }) {
       if (pending || controller.signal.aborted) return;
       pending = true;
       try {
-        const result = await loadAccountHistories(controller.signal);
+        const result = await loadAccountHistories(controller.signal, source);
         if (!controller.signal.aborted) { setAccounts(result); setError(''); }
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Koneksi database gagal.');
@@ -71,11 +71,11 @@ export default function LogActivity({ active }: { active: boolean }) {
     }
     const refresh = () => { if (document.visibilityState !== 'hidden') void load(); };
     void load();
-    const channel = supabase.channel('smki-account-activity')
+    const channel = source === 'supabase' ? supabase.channel('smki-account-activity')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'b1_activity' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'b3_log_login' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'b2_register' }, refresh)
-      .subscribe();
+      .subscribe() : null;
     // Polling also refreshes login status if b3_log_login is not published to Realtime.
     const interval = window.setInterval(refresh, 30_000);
     window.addEventListener('focus', refresh);
@@ -85,9 +85,9 @@ export default function LogActivity({ active }: { active: boolean }) {
       window.clearInterval(interval);
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
-      void supabase.removeChannel(channel);
+      if (channel) void supabase.removeChannel(channel);
     };
-  }, [active, reload]);
+  }, [active, reload, source]);
 
   useEffect(() => {
     const dialog = dialogRef.current;

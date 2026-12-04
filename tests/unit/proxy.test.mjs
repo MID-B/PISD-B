@@ -12,14 +12,14 @@ function assertPrivateUncached(response) {
   assert.ok(directives.has('private'), 'Authenticated responses must remain private');
   assert.ok(directives.has('no-store'), 'Authenticated responses must not be stored');
 }
-function load(file, ssr) {
+function load(file, ssr, modules = {}) {
   const exports = {};
   const source = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
   runInNewContext(outputText, {
-    exports, URL, require: (name) => name === '@supabase/ssr' ? ssr : require(name),
+    exports, URL, require: (name) => name === '@supabase/ssr' ? ssr : Object.hasOwn(modules, name) ? modules[name] : require(name),
     process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-key' } },
   });
   return exports;
@@ -74,4 +74,39 @@ test('shared browser client uses cookie-compatible SSR client', () => {
   });
   assert.equal(created, true);
   assert.equal(supabase, browserClient);
+});
+
+test('Neon reports authorize the server-verified Supabase account and its current profile', async () => {
+  const director = '0ec333af-8737-413f-adab-841a3067e485';
+  const itPosition = '265c9357-105c-437c-a244-6897122f17c1';
+  const itDepartment = '8113ab6f-d5cc-4c94-bbf6-e08047931fab';
+  const { checkReportAccess } = load('lib/report-access.ts', null, {
+    'server-only': {},
+    '@/lib/activity': { IT_DEPARTMENT_ID: itDepartment },
+    '@/lib/loginDestination': load('lib/loginDestination.ts'),
+  });
+  function client(profile, validToken = true) {
+    return {
+      auth: { getUser: async (token) => {
+        assert.equal(token, 'test-token');
+        return { data: { user: validToken ? { id: 'verified-id', user_metadata: { position_id: director } } : null } };
+      } },
+      from(table) {
+        assert.equal(validToken, true);
+        assert.equal(table, 'b2_register');
+        return { select: () => ({
+          eq(column, id) {
+            assert.equal(column, 'id');
+            assert.equal(id, 'verified-id');
+            return { maybeSingle: async () => ({ data: profile }) };
+          },
+        }) };
+      },
+    };
+  }
+  assert.equal(await checkReportAccess(client(null, false), 'test-token', 'MID'), 401);
+  assert.equal(await checkReportAccess(client({ position_id: director, is_active: false }), 'test-token', 'MID'), 403);
+  assert.equal(await checkReportAccess(client({ position_id: director, is_active: true }), 'test-token', 'MID'), 200);
+  assert.equal(await checkReportAccess(client({ position_id: itPosition, is_active: true }), 'test-token', 'MID'), 403);
+  assert.equal(await checkReportAccess(client({ position_id: itPosition, is_active: true }), 'test-token', 'SMKI'), 200);
 });

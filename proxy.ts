@@ -28,7 +28,6 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-
   const isRoot = pathname === '/';
   const isLoginRoute = pathname === '/login';
   const isLandingRoute = pathname === '/landing-page' || pathname.startsWith('/landing-page/');
