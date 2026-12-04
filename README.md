@@ -64,7 +64,7 @@ Di Vercel production, `NEXT_PUBLIC_NEON_MID_READS=1` sudah disetel dan Supabase 
 
 ## Migrasi database
 
-Lihat [status dan prosedur migrasi](docs/status-migrasi.md). Repo belum memiliki `prisma/migrations` atau baseline Prisma Migrate lengkap. `npx prisma generate` hanya menghasilkan client, bukan migrasi. Jangan menjalankan `prisma migrate deploy`, `db push`, atau SQL terhadap production dengan asumsi repo dapat merekonstruksi seluruh database.
+Repo belum memiliki `prisma/migrations` atau baseline Prisma Migrate lengkap. `npx prisma generate` hanya menghasilkan client, bukan migrasi. Jangan menjalankan `prisma migrate deploy`, `db push`, atau SQL terhadap production dengan asumsi repo dapat merekonstruksi seluruh database.
 
 ## Pencarian dan Elasticsearch
 
@@ -100,7 +100,4 @@ neon/                 SQL manual dan laporan pemeriksaan
 prisma/schema.prisma  Konfigurasi Prisma Client
 supabase/             SQL migrasi dan skrip manual Supabase
 tests/unit/           Pengujian unit tanpa database production
-docs/                 Status migrasi dan bahan presentasi
 ```
-
-Bahan presentasi dan alur demonstrasi: [docs/presentasi-pak-rangga.md](docs/presentasi-pak-rangga.md).
