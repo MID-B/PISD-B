@@ -81,7 +81,7 @@ export default function UpdatePassword2Page() {
   }
 
   return (
-    <main className="fixed inset-0 h-screen w-screen overflow-hidden bg-[#07111F] text-[#0D1B2A] selection:bg-[#3B6FF5] selection:text-white font-[family-name:var(--font-inter)]">
+    <main className="fixed inset-0 h-screen w-screen overflow-y-auto overflow-x-hidden bg-[#07111F] text-[#0D1B2A] selection:bg-[#3B6FF5] selection:text-white font-[family-name:var(--font-inter)] lg:overflow-hidden">
       <div className="absolute inset-0 z-0">
         <img src="https://images.unsplash.com/photo-1578575437130-527eed3abbec?q=80&w=1600&auto=format&fit=crop" alt="Cargo Ship Logistics" className="h-full w-full object-cover object-right opacity-60" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D1B2A] via-[#0D1B2A]/85 via-40% to-transparent" />
@@ -89,12 +89,16 @@ export default function UpdatePassword2Page() {
       </div>
       <div className="pointer-events-none absolute -left-20 -top-20 z-0 h-96 w-96 rounded-full bg-[#18C7C0]/30 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-20 left-1/3 z-0 h-96 w-96 rounded-full bg-[#3B6FF5]/30 blur-3xl" />
-      <div className="pointer-events-none absolute right-8 top-1/2 z-20 hidden max-w-lg -translate-y-1/2 flex-col items-end text-right md:flex lg:right-16 xl:right-24">
+      <div className="pointer-events-none absolute right-8 top-1/2 z-20 hidden max-w-lg -translate-y-1/2 flex-col items-end text-right lg:flex lg:right-16 xl:right-24">
         <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Logo-ANDIMA-wzx4gpZx20EFE5IYcH3jqabixELIo3.png" alt="Logo ANDIMA" className="mb-4 h-auto w-32 object-contain drop-shadow-lg sm:w-40 lg:w-48" />
         <h1 className="font-[family-name:var(--font-poppins)] text-2xl font-extrabold leading-tight tracking-wider text-white drop-shadow-md sm:text-3xl lg:text-4xl"><Text>PT. ANDIMA</Text><br /><Text>TRANSPORTINDO</Text></h1>
       </div>
-      <div className="relative z-10 flex min-h-screen w-full items-center justify-start px-6 py-8 sm:px-12 lg:px-20">
+      <div className="relative z-10 flex min-h-screen w-full flex-col items-center justify-center gap-5 px-6 py-8 sm:gap-7 sm:px-12 lg:flex-row lg:justify-start lg:gap-0 lg:px-20">
         <div className="w-full max-w-xl">
+          <div className="pointer-events-none mb-1 flex flex-col items-center text-center lg:hidden">
+            <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Logo-ANDIMA-wzx4gpZx20EFE5IYcH3jqabixELIo3.png" alt="Logo ANDIMA" width={400} height={246} className="mb-2 h-auto w-24 object-contain drop-shadow-lg sm:w-32" />
+            <h1 className="font-[family-name:var(--font-poppins)] text-lg font-extrabold leading-tight tracking-wider text-white drop-shadow-md sm:text-2xl"><Text>PT. ANDIMA</Text><br /><Text>TRANSPORTINDO</Text></h1>
+          </div>
           <section className="relative max-h-[92vh] overflow-y-auto rounded-3xl border border-white/80 bg-gradient-to-b from-white/85 via-white/70 to-white/60 p-5 shadow-[0_20px_50px_rgba(7,17,31,0.5),inset_0_2px_4px_rgba(255,255,255,0.9)] backdrop-blur-2xl [scrollbar-width:none] sm:p-7">
             <div className="pointer-events-none absolute -top-24 left-1/2 h-32 w-3/4 -translate-x-1/2 rounded-full bg-gradient-to-b from-white/80 to-transparent blur-md" />
             <div className="relative z-10 mb-7 text-left">

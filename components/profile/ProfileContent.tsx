@@ -65,13 +65,17 @@ export default function ProfileContent() {
 
   return <div className="h-full overflow-y-auto bg-[#f1f3fc] p-3 sm:p-5">
     <div className="mb-4 px-2 sm:px-3"><h1 className="text-2xl font-bold text-black sm:text-[28px]"><Text>Profil pengguna</Text></h1><p className="mt-1 text-sm text-gray-500"><Text>Seluruh data profil tidak bisa diubah kecuali kata sandi</Text></p></div>
-    <section className="grid min-h-[470px] grid-cols-1 rounded-xl bg-white p-5 shadow-sm sm:grid-cols-[1fr_1fr] sm:p-6">
-      <div className="space-y-4 border-b border-slate-300 pb-6 sm:border-b-0 sm:border-r sm:pr-12 sm:pb-0">
+    <section className="grid grid-cols-1 rounded-xl bg-white p-5 shadow-sm sm:min-h-[470px] sm:grid-cols-[1fr_1fr] sm:p-6">
+      <div className="flex flex-col items-center sm:hidden">
+        <div className="grid size-28 place-items-center rounded-full border border-emerald-800/20 bg-[#d2e9df] text-6xl font-semibold text-emerald-800">{loading ? '...' : profile.name.trim().charAt(0).toUpperCase() || '•'}</div>
+        <div className="mt-9 w-full border-t border-slate-400" />
+      </div>
+      <div className="space-y-4 border-b border-slate-300 pb-6 pt-4 sm:border-b-0 sm:border-r sm:pr-12 sm:pb-0 sm:pt-0">
         {fields.map(([label, value]) => <label key={label} className="block"><span className="mb-1.5 block text-lg font-semibold text-black"><Text>{label}</Text></span>{label === 'Departemen' || label === 'Posisi' ? <div className="flex min-h-[43px] w-full items-center rounded-lg bg-[#edf4f8] px-3 text-sm text-gray-600">{loading ? '...' : value ? <Text dynamic>{value}</Text> : '—'}</div> : <input readOnly value={loading ? '...' : value || '—'} className="h-[43px] w-full rounded-lg bg-[#edf4f8] px-3 text-sm text-gray-600 outline-none" />}</label>)}
       </div>
-      <div className="flex flex-col items-center px-2 pt-7 sm:px-10 sm:pt-2">
-        <div className="grid size-28 place-items-center rounded-full border border-emerald-800/20 bg-[#d2e9df] text-6xl font-semibold text-emerald-800">{loading ? '...' : profile.name.trim().charAt(0).toUpperCase() || '•'}</div>
-        <div className="mt-7 w-full border-t border-slate-400 pt-6">
+      <div className="flex flex-col items-center px-2 pt-0 sm:px-10 sm:pt-2">
+        <div className="hidden size-28 place-items-center rounded-full border border-emerald-800/20 bg-[#d2e9df] text-6xl font-semibold text-emerald-800 sm:grid">{loading ? '...' : profile.name.trim().charAt(0).toUpperCase() || '•'}</div>
+        <div className="mt-3 w-full pt-0 sm:mt-7 sm:border-t sm:border-slate-400 sm:pt-6">
           <label className="mb-1.5 block text-lg font-semibold text-black"><Text>Kata Sandi</Text></label>
           <input readOnly value="••••••••••••••" className="h-[43px] w-full rounded-lg bg-[#edf4f8] px-3 text-sm text-gray-500" />
           <button type="button" onClick={() => router.push('/profile/update-password2')} className="mt-2 px-2 text-xs font-semibold text-gray-500 hover:text-blue-600"><Text>Ganti Kata Sandi?</Text></button>

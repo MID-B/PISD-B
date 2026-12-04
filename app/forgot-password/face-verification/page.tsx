@@ -5,25 +5,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Ban, Camera, CameraOff, CheckCircle2, LoaderCircle } from 'lucide-react';
 import { RESET_EMAIL_KEY, RESET_EMAIL_VERIFIED_KEY, RESET_FACE_VERIFICATION_TOKEN_KEY } from '../resetFlow';
+import { loadHumanModel, type FaceResult, type HumanModel } from '../human-model';
 
 type ChallengeId = 'left' | 'right' | 'up' | 'down' | 'blink';
 type ScanState = 'idle' | 'loading' | 'scanning' | 'submitting' | 'success' | 'failed' | 'error';
-type FaceResult = {
-  face: Array<{
-    faceScore?: number;
-    boxScore?: number;
-    live?: number;
-    embedding?: number[];
-    rotation?: { angle: { yaw: number; pitch: number } } | null;
-  }>;
-  gesture: Array<{ gesture: string }>;
-};
 type ModalState = 'success' | 'failed' | null;
-type HumanModel = {
-  load: () => Promise<void>;
-  warmup?: () => Promise<unknown>;
-  detect: (video: HTMLVideoElement) => Promise<FaceResult>;
-};
 
 const REQUIRED_CHALLENGES = 2;
 const REQUIRED_MATCH_FRAMES = 5;
@@ -38,15 +24,15 @@ const CENTER_PITCH_THRESHOLD = degreesToRadians(10);
 const challengeDetails: Record<ChallengeId, { label: string; helper: string }> = {
   left: { label: 'Hadap kiri', helper: 'Putar wajah sedikit ke kiri.' },
   right: { label: 'Hadap kanan', helper: 'Putar wajah sedikit ke kanan.' },
-  up: { label: 'Lihat atas', helper: 'Angkat kepala sedikit ke atas.' },
-  down: { label: 'Lihat bawah', helper: 'Turunkan kepala sedikit ke bawah.' },
+  up: { label: 'Angkat kepala', helper: 'Angkat kepala sedikit.' },
+  down: { label: 'Tundukkan kepala', helper: 'Tundukkan kepala sedikit.' },
   blink: { label: 'Kedip', helper: 'Kedipkan salah satu mata satu kali.' },
 };
 const challengeDetailsEnglish: Record<ChallengeId, { label: string; helper: string }> = {
   left: { label: 'Turn left', helper: 'Turn your face slightly left.' },
   right: { label: 'Turn right', helper: 'Turn your face slightly right.' },
-  up: { label: 'Look up', helper: 'Tilt your head slightly upward.' },
-  down: { label: 'Look down', helper: 'Tilt your head slightly downward.' },
+  up: { label: 'Raise your head', helper: 'Raise your head slightly.' },
+  down: { label: 'Lower your head', helper: 'Lower your head slightly.' },
   blink: { label: 'Blink', helper: 'Blink one eye once.' },
 };
 
@@ -69,13 +55,47 @@ function isNumberArray(value: unknown): value is number[] {
     && value.every((item) => typeof item === 'number' && Number.isFinite(item));
 }
 
+function readFaceLighting(video: HTMLVideoElement, canvas: HTMLCanvasElement): number | null {
+  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return null;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+
+  try {
+    const sampleSize = 24;
+    canvas.width = sampleSize;
+    canvas.height = sampleSize;
+    const cropWidth = video.videoWidth * 0.5;
+    const cropHeight = video.videoHeight * 0.8;
+    context.drawImage(
+      video,
+      (video.videoWidth - cropWidth) / 2,
+      (video.videoHeight - cropHeight) / 2,
+      cropWidth,
+      cropHeight,
+      0,
+      0,
+      sampleSize,
+      sampleSize,
+    );
+    const pixels = context.getImageData(0, 0, sampleSize, sampleSize).data;
+    let luminance = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      luminance += (0.2126 * pixels[index]) + (0.7152 * pixels[index + 1]) + (0.0722 * pixels[index + 2]);
+    }
+    return luminance / (pixels.length / 4);
+  } catch {
+    return null;
+  }
+}
+
 export default function FaceVerificationPage() {
   const router = useRouter();
   const language = useLanguage();
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const lightingCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lightingSampleRef = useRef<{ checkedAt: number; value: number | null }>({ checkedAt: 0, value: null });
   const streamRef = useRef<MediaStream | null>(null);
   const humanRef = useRef<HumanModel | null>(null);
-  const humanLoadPromiseRef = useRef<Promise<HumanModel> | null>(null);
   const frameRef = useRef<number | null>(null);
   const latestEmbeddingRef = useRef<number[] | null>(null);
   const verificationEmbeddingsRef = useRef<number[][]>([]);
@@ -95,6 +115,8 @@ export default function FaceVerificationPage() {
   const [prompt, setPrompt] = useState('Tekan Scanning untuk mengaktifkan kamera.');
   const [errorMessage, setErrorMessage] = useState('');
   const [faceStatus, setFaceStatus] = useState('Kamera belum aktif');
+  const [cameraPositionReady, setCameraPositionReady] = useState(false);
+  const cameraPositionReadyRef = useRef(false);
   const [modalState, setModalState] = useState<ModalState>(null);
   const [modalMessage, setModalMessage] = useState('');
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -108,53 +130,6 @@ export default function FaceVerificationPage() {
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     detectingRef.current = false;
-  }, []);
-
-  const loadHumanModel = useCallback(() => {
-    const loadedModel = humanLoadPromiseRef.current;
-    if (loadedModel) return loadedModel;
-
-    const loadingModel = (async () => {
-        const humanModule = await import('../../../node_modules/@vladmandic/human/dist/human.esm.js');
-        const Human = (humanModule as unknown as {
-          default: new (userConfig: never) => HumanModel;
-        }).default;
-        const config = {
-          backend: 'webgl',
-          debug: false,
-          cacheModels: true,
-          modelBasePath: 'https://vladmandic.github.io/human-models/models',
-          filter: { enabled: true, equalization: true },
-          face: {
-            enabled: true,
-            detector: { enabled: true, rotation: true, maxDetected: 1, minConfidence: 0.6 },
-            mesh: { enabled: true },
-            iris: { enabled: true },
-            description: { enabled: false },
-            insightface: {
-              enabled: true,
-              modelPath: 'https://vladmandic.github.io/insightface/models/insightface-mobilenet-swish.json',
-              skipFrames: 1,
-              skipTime: 0,
-            },
-            antispoof: { enabled: false },
-            liveness: { enabled: true },
-          },
-          gesture: { enabled: true },
-          body: { enabled: false },
-          hand: { enabled: false },
-          object: { enabled: false },
-          segmentation: { enabled: false },
-        };
-        const human = new Human(config as never) as unknown as HumanModel;
-        await Promise.all([human.load(), Promise.resolve(human.warmup?.())]);
-        return human;
-      })().catch((error: unknown) => {
-        humanLoadPromiseRef.current = null;
-        throw error;
-      });
-    humanLoadPromiseRef.current = loadingModel;
-    return loadingModel;
   }, []);
 
   const completePasswordReset = useCallback(async (embeddings: number[][]) => {
@@ -199,34 +174,87 @@ export default function FaceVerificationPage() {
   }, [stopCamera]);
 
   const checkFrame = useCallback((result: FaceResult) => {
+    const setPositionReady = (ready: boolean) => {
+      if (cameraPositionReadyRef.current === ready) return;
+      cameraPositionReadyRef.current = ready;
+      setCameraPositionReady(ready);
+    };
+    const video = videoRef.current;
+    if (video && Date.now() - lightingSampleRef.current.checkedAt >= 500) {
+      const canvas = lightingCanvasRef.current ?? document.createElement('canvas');
+      lightingCanvasRef.current = canvas;
+      lightingSampleRef.current = {
+        checkedAt: Date.now(),
+        value: readFaceLighting(video, canvas),
+      };
+    }
+    const lightingIsLow = lightingSampleRef.current.value !== null && lightingSampleRef.current.value < 48;
     const face = result.face[0];
     const gestures = result.gesture.map((entry) => String(entry.gesture));
     if (result.face.length !== 1 || !face) {
       if (result.face.length > 1) verificationEmbeddingsRef.current = [];
-      setFaceStatus(result.face.length > 1 ? 'Hanya satu wajah boleh terlihat.' : 'Posisikan satu wajah ke dalam bingkai kamera.');
+      setPositionReady(false);
+      setFaceStatus(result.face.length > 1
+        ? 'Hanya satu wajah boleh terlihat.'
+        : lightingIsLow
+          ? 'Cahaya kurang memadai. Pindah ke tempat yang lebih terang.'
+          : 'Posisikan satu wajah ke dalam bingkai kamera.');
       challengeStartedAtRef.current = null;
       challengeFramesRef.current = 0;
       return;
     }
 
     const confidence = Math.round((face.faceScore ?? face.boxScore ?? 0) * 100);
+    if (lightingIsLow && confidence < 60) {
+      setPositionReady(false);
+      setFaceStatus('Cahaya kurang memadai. Pindah ke tempat yang lebih terang.');
+      challengeStartedAtRef.current = null;
+      challengeFramesRef.current = 0;
+      return;
+    }
+    const box = face.boxRaw;
+    if (box && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0) {
+      const [left, top, width, height] = box;
+      const centerX = left + width / 2;
+      const centerY = top + height / 2;
+      let positioningHint = '';
+      if (width < 0.17) positioningHint = 'Dekatkan wajah sedikit ke kamera.';
+      else if (width > 0.62) positioningHint = 'Menjauh sedikit dari kamera.';
+      else if (!cameraPositionReadyRef.current && (centerX < 0.37 || centerX > 0.63 || centerY < 0.28 || centerY > 0.72)) {
+        positioningHint = 'Posisikan wajah tepat di tengah.';
+      }
+
+      if (positioningHint) {
+        setPositionReady(false);
+        setFaceStatus(positioningHint);
+        challengeStartedAtRef.current = null;
+        challengeFramesRef.current = 0;
+        return;
+      }
+    }
+
     // Match HRMS attendance: allow liveness motion to be detected at 50%
     // confidence. Identity embeddings still require 60% confidence below.
     if (confidence < 50) {
-      setFaceStatus('Pencahayaan atau fokus kamera belum cukup jelas.');
+      setPositionReady(false);
+      setFaceStatus(lightingIsLow
+        ? 'Cahaya kurang memadai. Pindah ke tempat yang lebih terang.'
+        : 'Pastikan wajah terlihat jelas dan kamera fokus.');
       challengeStartedAtRef.current = null;
       challengeFramesRef.current = 0;
       return;
     }
     if (!isNumberArray(face.embedding)) {
+      setPositionReady(false);
       setFaceStatus('Model belum menghasilkan data wajah. Pastikan kamera dan model selesai dimuat.');
       challengeStartedAtRef.current = null;
       challengeFramesRef.current = 0;
       return;
     }
 
+    setPositionReady(true);
     latestEmbeddingRef.current = face.embedding;
-    setFaceStatus('Wajah terlihat. Ikuti instruksi di kamera.');
+    setFaceStatus('Wajah terdeteksi. Ikuti instruksi liveness di kamera.');
     const target = challengeOrderRef.current.find((challenge) => !completedRef.current.includes(challenge));
     const yaw = face.rotation?.angle.yaw ?? 0;
     const pitch = face.rotation?.angle.pitch ?? 0;
@@ -235,7 +263,9 @@ export default function FaceVerificationPage() {
 
     if (!target) {
       if (confidence < 60) {
-        setFaceStatus('Wajah terdeteksi. Pastikan fokus dan pencahayaan cukup, lalu hadap lurus.');
+        setFaceStatus(lightingIsLow
+          ? 'Cahaya kurang memadai. Pindah ke tempat yang lebih terang.'
+          : 'Wajah terdeteksi. Pastikan fokus dan pencahayaan cukup, lalu hadap lurus.');
         return;
       }
       if (centered && !verificationStartedRef.current) {
@@ -338,6 +368,9 @@ export default function FaceVerificationPage() {
     verificationStartedRef.current = false;
     setCompletedChallenges([]);
     completedRef.current = [];
+    cameraPositionReadyRef.current = false;
+    setCameraPositionReady(false);
+    lightingSampleRef.current = { checkedAt: 0, value: null };
     challengeStartedAtRef.current = null;
     challengeFramesRef.current = 0;
     horizontalCalibrationRef.current = null;
@@ -405,7 +438,7 @@ export default function FaceVerificationPage() {
         setErrorMessage('Model wajah gagal dimuat. Periksa koneksi internet dan dukungan WebGL browser.');
       }
     }
-  }, [language, loadHumanModel, startDetection, stopCamera]);
+  }, [language, startDetection, stopCamera]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -431,11 +464,11 @@ export default function FaceVerificationPage() {
 
   const activeChallenge = challengeOrder.find((challenge) => !completedChallenges.includes(challenge));
   const challengeDetails = activeChallenge ? getChallengeDetails(activeChallenge, language) : null;
-  const scanningPrompt = challengeDetails
+  const scanningPrompt = cameraPositionReady && challengeDetails
     ? `${challengeDetails.label}: ${challengeDetails.helper}`
-    : challengeOrder.length > 0
+    : cameraPositionReady && challengeOrder.length > 0
       ? (language === 'en' ? 'Face the camera and hold still briefly.' : 'Hadap lurus ke kamera dan tahan sebentar.')
-      : prompt;
+      : faceStatus || prompt;
   const compactCamera = scanState === 'success' || scanState === 'failed' || scanState === 'error';
   const cameraDiameter = compactCamera ? 'min(48vw, 24dvh, 215px)' : 'min(82vw, 45dvh, 430px)';
 
@@ -485,11 +518,11 @@ export default function FaceVerificationPage() {
                 {scanState === 'scanning' && (
                   <>
                     <div className="pointer-events-none absolute inset-[9%] rounded-full border-2 border-[#9dc7ff] shadow-[0_0_22px_rgba(71,166,255,0.7)]" />
-                    {activeChallenge && (
+                    {cameraPositionReady && activeChallenge && (
                       <div className="absolute inset-x-[18%] top-3 rounded-lg border border-white/20 bg-[#061326]/85 px-2 py-1.5 text-center text-white shadow-lg">
                         <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-[#9ed1ff]"><Text>Liveness </Text>{completedChallenges.length + 1}/{challengeOrder.length}</p>
-                        <p className="mt-0.5 text-xs font-bold">{getChallengeDetails(activeChallenge, language).label}</p>
-                        <p className="mt-0.5 text-[10px] leading-3 text-[#dcefff]">{getChallengeDetails(activeChallenge, language).helper}</p>
+                        <p className="mt-0.5 text-xs font-bold"><Text dynamic>{getChallengeDetails(activeChallenge, language).label}</Text></p>
+                        <p className="mt-0.5 text-[10px] leading-3 text-[#dcefff]"><Text dynamic>{getChallengeDetails(activeChallenge, language).helper}</Text></p>
                       </div>
                     )}
                     <p className="pointer-events-none absolute inset-x-[18%] bottom-4 rounded-lg bg-[#061326]/85 px-2 py-1.5 text-center text-[10px] font-semibold text-white"><Text dynamic>{faceStatus}</Text></p>
@@ -503,8 +536,8 @@ export default function FaceVerificationPage() {
             </div>
             {errorMessage && <p className="mt-1 text-center text-xs font-semibold text-red-600"><Text dynamic>{errorMessage}</Text></p>}
 
-            <div className="mt-5 flex w-full flex-wrap justify-center gap-4">
-              {scanState === 'loading' || scanState === 'scanning' ? (
+            <div className="mt-5 flex w-full flex-col-reverse flex-wrap items-center justify-center gap-4 sm:flex-row">
+              {scanState === 'loading' || scanState === 'scanning' || scanState === 'submitting' ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -521,7 +554,8 @@ export default function FaceVerificationPage() {
                     setFaceStatus('Kamera belum aktif');
                     setScanState('idle');
                   }}
-                  className="inline-flex min-w-[190px] items-center justify-center gap-3 rounded-lg bg-[#dc3048] px-5 py-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#c3263d]"
+                  disabled={scanState === 'submitting'}
+                  className="inline-flex min-w-[190px] items-center justify-center gap-3 rounded-lg bg-[#dc3048] px-5 py-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#c3263d] disabled:cursor-wait disabled:opacity-75"
                 >
                   <CameraOff size={24} /> <Text dynamic>Cancel Scanning</Text>
                 </button>
@@ -546,11 +580,10 @@ export default function FaceVerificationPage() {
                     <button
                       type="button"
                       onClick={() => void startScan()}
-                      disabled={scanState === 'submitting'}
-                      className="inline-flex min-w-[190px] items-center justify-center gap-3 rounded-lg bg-[#1762f5] px-5 py-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0e53dc] disabled:cursor-wait disabled:opacity-75"
+                      className="inline-flex min-w-[190px] items-center justify-center gap-3 rounded-lg bg-[#1762f5] px-5 py-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0e53dc]"
                     >
-                      {scanState === 'submitting' ? <LoaderCircle className="animate-spin" size={24} /> : <Camera size={24} />}
-                      <Text dynamic>{scanState === 'submitting' ? 'Checking…' : scanState === 'error' || scanState === 'failed' ? 'Try again' : 'Scanning'}</Text>
+                      <Camera size={24} />
+                      <Text dynamic>{scanState === 'error' || scanState === 'failed' ? 'Try again' : 'Scanning'}</Text>
                     </button>
                   )}
                 </>
