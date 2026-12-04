@@ -7,6 +7,15 @@ import { fetchUniversalIssues, type UniversalIssue } from './issue-board/issue-d
 import { priorityStyle, sourceColor, formatIssueDate as formatDate } from './issue-board/board-model';
 import { fetchMidReport } from './fetch-mid-report';
 
+type DashboardIssue = UniversalIssue & {
+  created_at?: string | null;
+  department?: string | null;
+  reporter_department?: string | null;
+  title?: string | null;
+  pic?: string | null;
+  id?: string | null;
+};
+
 export function useDashboardIssues(neonSession = false) {
   const [issues, setIssues] = useState<UniversalIssue[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,8 +33,8 @@ export function useDashboardIssues(neonSession = false) {
         if (controller.signal.aborted) return;
         if (result.error) throw result.error;
         setIssues(result.data || []);
-      } catch (err: any) {
-        if (!controller.signal.aborted) setError(err?.message || 'Gagal memuat issue');
+      } catch (err: unknown) {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Gagal memuat issue');
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -50,12 +59,12 @@ export function DashboardIssueTable({
   loading,
   error,
 }: {
-  issues: UniversalIssue[];
+  issues: DashboardIssue[];
   loading: boolean;
   error: string;
 }) {
   const sortedIssues = [...issues]
-    .sort((a: any, b: any) => {
+    .sort((a, b) => {
       const rankDiff = getPriorityRank(a.priority) - getPriorityRank(b.priority);
       if (rankDiff !== 0) return rankDiff;
 
@@ -107,13 +116,13 @@ export function DashboardIssueTable({
           ) : sortedIssues.length === 0 ? (
             <tr><td colSpan={5} className="py-2 px-1 text-center text-slate-400"><Text>Tidak ada isu</Text></td></tr>
           ) : (
-            sortedIssues.map((issue: any, idx) => {
+            sortedIssues.map((issue, idx) => {
               const deptName = issue.source || issue.department || issue.reporter_department || '-';
               const issueTitle = issue.issue || issue.title || '-';
               const picName = issue.pic_name || issue.pic_id || issue.pic || '-';
               const priority = priorityStyle(issue.priority);
               const dueDateStr = formatDate(issue.due_date) || '-';
-              const dotColor = sourceColor(issue.source || issue.department);
+              const dotColor = sourceColor(issue.source || issue.department || null);
 
               return (
                 <tr key={`${issue.source || issue.department || 'issue'}:${issue.reference_code || issue.id || 'unknown'}:${idx}`} className="hover:bg-slate-50/60 transition-colors">

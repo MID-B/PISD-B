@@ -83,7 +83,7 @@ Versi terpasang berdasarkan `package-lock.json`; rentang yang diizinkan ada di `
 | @supabase/ssr / supabase-js | 0.12.7 / 2.117.3 |
 | TypeScript / ESLint | 5.9.3 / 9.39.5 |
 | Tailwind CSS / @tailwindcss/postcss | 4.3.3 |
-| Recharts / Lucide React / Immer | 3.10.1 / 1.48.0 / 11.1.18 |
+| Recharts / Lucide React | 3.10.1 / 1.48.0 |
 | @vladmandic/human | 3.3.6 |
 | server-only / ua-parser-js | 0.0.1 / 1.0.41 |
 

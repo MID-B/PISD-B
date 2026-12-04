@@ -49,7 +49,7 @@ export default function SalesPerformance() {
   const [dashboardError, setDashboardError] = useState(false);
 
   const totalIssuesCount = issueBoard.issues.length;
-  const urgentCount = issueBoard.issues.filter((item: any) => {
+  const urgentCount = issueBoard.issues.filter((item) => {
     const priority = String(item.priority || '').trim().toLowerCase();
     const status = String(item.status || '').trim().toLowerCase();
     return priority === 'urgent' || priority === 'high' || status === 'urgent';
@@ -103,7 +103,7 @@ export default function SalesPerformance() {
         } else if (kpiData) {
           const uniqueKpiNames = new Set(
             kpiData
-              .map((row: any) => String(row.kpi_name || '').trim())
+              .map((row) => String(row.kpi_name || '').trim())
               .filter((name: string) => name.length > 0)
           );
           setTotalKpiCount(uniqueKpiNames.size);

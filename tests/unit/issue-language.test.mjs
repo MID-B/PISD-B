@@ -74,7 +74,6 @@ for (const language of ['id', 'en']) {
       '@/components/filter-select': { default: ({ options }) => React.createElement('div', null, options.map(option => React.createElement('span', { key: option.value }, option.label))) },
       '@/components/page-content-skeleton': { default: () => null },
       '@/components/date-filter': { default: () => null },
-      '@/components/page-size-select': { default: () => null },
       '@/components/history-pagination': { default: () => null },
       '../dashboard-shell': { default: ({ children }) => children },
       '../neon-preview-context': { NeonMidPreview: React.createContext(false) },

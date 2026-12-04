@@ -6,7 +6,6 @@ import { RotateCcw, Search, X } from 'lucide-react';
 import HistoryPagination from '@/components/history-pagination';
 import FilterSelect from '@/components/filter-select';
 import DateFilter from '@/components/date-filter';
-import PageSizeSelect from '@/components/page-size-select';
 import PageContentSkeleton from '@/components/page-content-skeleton';
 import styles from './scrollbar.module.css';
 import { supabase } from '@/lib/supabaseClient';

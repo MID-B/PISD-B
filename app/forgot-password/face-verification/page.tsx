@@ -430,15 +430,12 @@ export default function FaceVerificationPage() {
   }, [isAuthorized, loadHumanModel]);
 
   const activeChallenge = challengeOrder.find((challenge) => !completedChallenges.includes(challenge));
-  useEffect(() => {
-    if (scanState !== 'scanning') return;
-    if (activeChallenge) {
-      const details = getChallengeDetails(activeChallenge, language);
-      setPrompt(`${details.label}: ${details.helper}`);
-    } else if (challengeOrder.length > 0) {
-      setPrompt(language === 'en' ? 'Face the camera and hold still briefly.' : 'Hadap lurus ke kamera dan tahan sebentar.');
-    }
-  }, [activeChallenge, challengeOrder.length, language, scanState]);
+  const challengeDetails = activeChallenge ? getChallengeDetails(activeChallenge, language) : null;
+  const scanningPrompt = challengeDetails
+    ? `${challengeDetails.label}: ${challengeDetails.helper}`
+    : challengeOrder.length > 0
+      ? (language === 'en' ? 'Face the camera and hold still briefly.' : 'Hadap lurus ke kamera dan tahan sebentar.')
+      : prompt;
   const compactCamera = scanState === 'success' || scanState === 'failed' || scanState === 'error';
   const cameraDiameter = compactCamera ? 'min(48vw, 24dvh, 215px)' : 'min(82vw, 45dvh, 430px)';
 
@@ -502,7 +499,7 @@ export default function FaceVerificationPage() {
             </div>
 
             <div className="mt-8 min-h-5 text-center text-xs font-medium text-[#52617d]" role="status" aria-live="polite">
-              <Text dynamic>{scanState === 'scanning' ? prompt : scanState === 'submitting' ? faceStatus : ''}</Text>
+              <Text dynamic>{scanState === 'scanning' ? scanningPrompt : scanState === 'submitting' ? faceStatus : ''}</Text>
             </div>
             {errorMessage && <p className="mt-1 text-center text-xs font-semibold text-red-600"><Text dynamic>{errorMessage}</Text></p>}
 

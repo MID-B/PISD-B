@@ -411,7 +411,7 @@ function SmkiDashboardInner() {
       .select("id, employee_id, full_name, email, departement_id, position_id, is_active, created_at")
       .order("created_at", { ascending: false });
 
-    const mappedHistory: AccountHistoryItem[] = (regData || []).map((item: any) => ({
+    const mappedHistory: AccountHistoryItem[] = (regData || []).map((item) => ({
       id: item.id || item.employee_id,
       employeeId: item.employee_id || "EMP-000",
       name: item.full_name || "Karyawan",
@@ -430,14 +430,14 @@ function SmkiDashboardInner() {
     const { data: accData } = await supabase.from("d2_accepted_employees").select("*");
 
     const mappedAccepted: AcceptedEmployee[] = (accData || [])
-      .filter((item: any) => {
+      .filter((item) => {
         const nameKey = (item.full_name || "").trim().toLowerCase();
         const codeKey = (item.employee_id || item.employee_code || "").trim().toLowerCase();
         if (codeKey && registeredCodes.has(codeKey)) return false;
         if (nameKey && registeredNames.has(nameKey)) return false;
         return true;
       })
-      .map((item: any, idx: number) => {
+      .map((item, idx: number) => {
         const rawPos = item.position_title || item.position || "Associate Officer";
         return {
           id: String(item.id ?? idx),
