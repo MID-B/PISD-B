@@ -12,8 +12,8 @@ import { logoutWithActivity, trackActivity, trackActivityAndWait } from "@/query
 import SmkiDashboardSkeleton from './skeleton';
 
 
-const FONT_HEADING = "'Poppins', sans-serif";
-const FONT_BODY = "'Inter', sans-serif";
+const FONT_HEADING = "var(--font-poppins), 'Poppins', sans-serif";
+const FONT_BODY = "var(--font-inter), 'Inter', sans-serif";
 
 const DEPARTMENT_OPTIONS = [
   "Human Capital & Culture",
@@ -366,6 +366,11 @@ function SmkiDashboardInner() {
       : tabParam === "log-activity" || tabParam === "log-login"
       ? "log-activity"
       : "dashboard";
+  const currentBreadcrumbLabel = subView === "profile"
+    ? "Profil pengguna"
+    : subView === "log-activity"
+      ? "Log Activity"
+      : "Dashboard";
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth >= 1024) {
@@ -723,13 +728,7 @@ function SmkiDashboardInner() {
 
             {/* Mobile compact breadcrumb: current page only */}
             <span className="sm:hidden truncate text-[13px] font-semibold text-[#1565d8]">
-              <Text dynamic>
-                {subView === "profile"
-                  ? "Profil pengguna"
-                  : subView === "log-activity"
-                  ? "Log Activity"
-                  : "Dashboard"}
-              </Text>
+              <Text dynamic>{currentBreadcrumbLabel}</Text>
             </span>
 
             {/* Desktop/Tablet full breadcrumb path */}
@@ -741,14 +740,10 @@ function SmkiDashboardInner() {
                 SMKI
               </span>
               <span className="text-slate-400 mx-1.5 text-xs select-none">/</span>
+              <span className="truncate max-w-[160px] md:max-w-none text-slate-600">IT</span>
+              <span className="text-slate-400 mx-1.5 text-xs select-none">/</span>
               <span className="truncate max-w-[160px] md:max-w-none font-semibold text-[#1565d8]">
-                <Text dynamic>
-                  {subView === "profile"
-                    ? "Profil pengguna"
-                    : subView === "log-activity"
-                    ? "Log Activity"
-                    : "Dashboard"}
-                </Text>
+                <Text dynamic>{currentBreadcrumbLabel}</Text>
               </span>
             </nav>
           </div>

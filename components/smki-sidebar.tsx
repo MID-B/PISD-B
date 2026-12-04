@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Text } from "@/components/language";
 
@@ -69,34 +69,11 @@ export default function SmkiSidebar({
 }: SmkiSidebarProps) {
   const router = useRouter();
   const [isSmkiOpen, setIsSmkiOpen] = useState(true);
-  const [enableTransition, setEnableTransition] = useState(false);
-
-  useEffect(() => {
-    const saved = sessionStorage.getItem("smki_sidebar_open");
-    if (saved !== null) {
-      setIsSidebarOpen(saved === "true");
-    } else if (window.innerWidth >= 1024) {
-      setIsSidebarOpen(true);
-    }
-
-    const frame = requestAnimationFrame(() => setEnableTransition(true));
-    return () => cancelAnimationFrame(frame);
-  }, [setIsSidebarOpen]);
-
-  useEffect(() => {
-    if (!enableTransition) return;
-    sessionStorage.setItem("smki_sidebar_open", String(isSidebarOpen));
-  }, [isSidebarOpen, enableTransition]);
-
-  const handleClose = () => {
-    sessionStorage.setItem("smki_sidebar_open", "false");
-    setIsSidebarOpen(false);
-  };
 
   const goTo = (path: string) => {
     router.push(path);
     if (typeof window !== "undefined" && window.innerWidth < 768) {
-      handleClose();
+      setIsSidebarOpen(false);
     }
   };
 
@@ -122,7 +99,7 @@ export default function SmkiSidebar({
     <>
       {isSidebarOpen && (
         <div
-          onClick={handleClose}
+          onClick={() => setIsSidebarOpen(false)}
           className="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-[2px] md:hidden"
           aria-hidden="true"
         />
@@ -130,9 +107,7 @@ export default function SmkiSidebar({
 
       <aside
         aria-label="Main Navigation"
-        className={`fixed inset-y-0 left-0 z-40 md:static md:z-auto h-screen shrink-0 bg-[#0F2342] text-white select-none shadow-xl font-sans flex flex-col justify-between box-border overflow-hidden ${
-          enableTransition ? "transition-all duration-300 ease-in-out" : ""
-        } ${
+        className={`fixed inset-y-0 left-0 z-40 md:static md:z-auto h-screen shrink-0 bg-[#0F2342] text-white select-none shadow-xl font-sans flex flex-col justify-between box-border overflow-hidden transition-all duration-300 ease-in-out ${
           isSidebarOpen
             ? "w-[260px] translate-x-0"
             : "w-0 p-0 -translate-x-full md:translate-x-0"
@@ -150,11 +125,14 @@ export default function SmkiSidebar({
                   className="h-10 w-12 shrink-0 object-contain drop-shadow"
                 />
                 <div className="flex flex-col">
-                  <span className="text-[20px] font-bold tracking-[-0.5px] leading-[28px] text-white">
+                  <span
+                    className="text-[20px] font-bold tracking-[-0.5px] leading-[28px] text-white"
+                    style={{ fontFamily: FONT_HEADING }}
+                  >
                     ANDIMA
                   </span>
                   <span className="text-[12px] font-normal leading-[16px] text-[rgba(217,226,252,0.8)]">
-                    Logistics Suite
+                    <Text>Logistics Suite</Text>
                   </span>
                 </div>
               </div>
@@ -175,8 +153,8 @@ export default function SmkiSidebar({
                 </button>
 
                 {isSmkiOpen && (
-                  <div className="mt-2.5">
-                    <div className="flex h-[38px] w-full items-center rounded-[8px] bg-[#b0c6d4] px-3 text-[13px] font-medium text-[#45556c] shadow-2xs select-none">
+                  <>
+                    <div className="mt-2 flex h-[38px] w-full items-center rounded-[8px] bg-[#b0c6d4] px-3 text-[13px] font-medium text-[#45556c] shadow-2xs">
                       <span className="truncate">{roleLabel}</span>
                     </div>
 
@@ -205,7 +183,7 @@ export default function SmkiSidebar({
                         );
                       })}
                     </div>
-                  </div>
+                  </>
                 )}
               </nav>
             </div>
