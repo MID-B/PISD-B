@@ -336,6 +336,7 @@ function SmkiDashboardInner() {
   const deptDropdownRef = React.useRef<HTMLDivElement>(null);
   const historyBodyRef = React.useRef<HTMLDivElement>(null);
   const [maxVisibleRows, setMaxVisibleRows] = useState(4);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -559,6 +560,7 @@ function SmkiDashboardInner() {
       .join(".");
     setAccountEmail(suggested ? `${suggested}@andima.co.id` : "");
     setAccountPassword("");
+    setShowPassword(false);
     setFormErrors({});
   };
 
@@ -614,7 +616,10 @@ function SmkiDashboardInner() {
         ? POSITION_UUID_MAP[matchedPos]
         : POSITION_UUID_MAP["Associate Officer"];
 
+      const newAccountId = crypto.randomUUID();
+
       const { error } = await supabase.from("b2_register").insert({
+        id: newAccountId,
         employee_id: selectedCandidate.employeeCode,
         full_name: selectedCandidate.fullName.trim(),
         email: trimmedEmail,
@@ -1180,9 +1185,9 @@ function SmkiDashboardInner() {
 
       {/* MODAL POPUP BUAT AKUN */}
       {selectedCandidate && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-hidden">
-          <div className="w-full max-w-[520px] max-h-[92dvh] overflow-y-auto bg-white rounded-2xl p-4 sm:p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-hidden">
+          <div className="w-full max-w-[520px] max-h-[94dvh] overflow-y-auto bg-white rounded-2xl p-4 sm:p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 pb-3 mb-3.5 border-b border-slate-100">
               <div>
                 <span
                   style={{ fontFamily: FONT_HEADING }}
@@ -1197,7 +1202,12 @@ function SmkiDashboardInner() {
                   <Text>{tr("Activate & Create Employee Account", "Aktivasi & Buat Akun Karyawan")}</Text>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5 mb-0">
-                  <Text>{tr("Personal data is read-only. Fill in email (@andima.co.id) and password (8-15 characters).", "Data pribadi bersifat read-only. Isi email (@andima.co.id) dan password (8-15 karakter).")}</Text>
+                  <Text>
+                    {tr(
+                      "Personal data is read-only. Fill in email (@andima.co.id) and password (8-15 characters).",
+                      "Data pribadi read-only. Isi email (@andima.co.id) & password (8-15 karakter)."
+                    )}
+                  </Text>
                 </p>
               </div>
               <button
@@ -1209,13 +1219,13 @@ function SmkiDashboardInner() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateAccount} className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+            <form onSubmit={handleCreateAccount} className="space-y-3">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
                 <div
                   style={{ fontFamily: FONT_HEADING }}
                   className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400"
                 >
-                  <Text>{tr("Employee Personal Data (Read-Only)", "Data Pribadi Karyawan (Read-Only)")}</Text>
+                  <Text>{tr("Employee Personal Data", "Data Pribadi Karyawan")}</Text>
                 </div>
 
                 <div>
@@ -1227,11 +1237,11 @@ function SmkiDashboardInner() {
                     value={selectedCandidate.fullName}
                     readOnly
                     disabled
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                       <Text>{tr("Email", "Email")}</Text>
@@ -1241,7 +1251,7 @@ function SmkiDashboardInner() {
                       value={selectedCandidate.personalEmail}
                       readOnly
                       disabled
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
                     />
                   </div>
                   <div>
@@ -1253,12 +1263,12 @@ function SmkiDashboardInner() {
                       value={selectedCandidate.phoneNumber}
                       readOnly
                       disabled
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                       <Text>{tr("Position Title", "Jabatan")}</Text>
@@ -1268,7 +1278,7 @@ function SmkiDashboardInner() {
                       value={selectedCandidate.positionTitle}
                       readOnly
                       disabled
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
                     />
                   </div>
                   <div>
@@ -1280,19 +1290,19 @@ function SmkiDashboardInner() {
                       value={selectedCandidate.department}
                       readOnly
                       disabled
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 text-[13px] font-medium cursor-not-allowed"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-3 pt-1">
+              <div className="space-y-2.5">
                 <div>
                   <label
                     style={{ fontFamily: FONT_HEADING }}
                     className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
                   >
-                    <Text>{tr("Company Email", "Email Perusahaan")}</Text> (@andima.co.id) <span className="text-red-500">*</span>
+                    <Text>{tr("Company Email", "Email Perusahaan")}</Text> (@andima.co.id)
                   </label>
                   <input
                     type="text"
@@ -1302,7 +1312,7 @@ function SmkiDashboardInner() {
                       setAccountEmail(e.target.value);
                       if (formErrors.email) setFormErrors((prev) => ({ ...prev, email: undefined }));
                     }}
-                    className={`w-full px-3 py-2.5 rounded-lg border text-[13px] outline-none ${
+                    className={`w-full px-3 py-2 rounded-lg border text-[13px] outline-none ${
                       formErrors.email ? "border-red-500 bg-red-50/30" : "border-slate-300 focus:border-blue-500"
                     }`}
                   />
@@ -1318,44 +1328,74 @@ function SmkiDashboardInner() {
                     style={{ fontFamily: FONT_HEADING }}
                     className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
                   >
-                    <Text>{tr("Password", "Kata Sandi")}</Text> <span className="text-red-500">*</span>
+                    <Text>{tr("Password", "Kata Sandi")}</Text>
                   </label>
-                  <input
-                    type="password"
-                    placeholder={tr("8-15 characters (letters, numbers, symbols)", "8-15 karakter (huruf, angka, simbol)")}
-                    value={accountPassword}
-                    onChange={(e) => {
-                      setAccountPassword(e.target.value);
-                      if (formErrors.password) setFormErrors((prev) => ({ ...prev, password: undefined }));
-                    }}
-                    className={`w-full px-3 py-2.5 rounded-lg border text-[13px] outline-none ${
-                      formErrors.password ? "border-red-500 bg-red-50/30" : "border-slate-300 focus:border-blue-500"
-                    }`}
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      placeholder={tr("8-15 characters (letters, numbers, symbols)", "8-15 karakter (huruf, angka, simbol)")}
+                      value={accountPassword}
+                      onChange={(e) => {
+                        setAccountPassword(e.target.value);
+                        if (formErrors.password) setFormErrors((prev) => ({ ...prev, password: undefined }));
+                      }}
+                      className={`w-full pr-10 px-3 py-2 rounded-lg border text-[13px] outline-none ${
+                        formErrors.password ? "border-red-500 bg-red-50/30" : "border-slate-300 focus:border-blue-500"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        setShowPassword(true);
+                      }}
+                      onPointerUp={() => setShowPassword(false)}
+                      onPointerLeave={() => setShowPassword(false)}
+                      onPointerCancel={() => setShowPassword(false)}
+                      onBlur={() => setShowPassword(false)}
+                      aria-label={tr("Hold to show password", "Tahan untuk melihat kata sandi")}
+                      title={tr("Hold to show password", "Tahan untuk melihat kata sandi")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-md cursor-pointer bg-transparent border-0 flex items-center justify-center select-none touch-none"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"
+                        />
+                        <line x1="1" y1="1" x2="23" y2="23" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                  </div>
                   {formErrors.password ? (
                     <span className="text-red-500 text-[11px] font-semibold mt-1 block">
                       <Text dynamic>{formErrors.password}</Text>
                     </span>
                   ) : (
                     <span className="text-slate-400 text-[11px] mt-1 block">
-                      <Text>{tr("Must be between 8 and 15 characters, containing letters, numbers, and symbols.", "Harus lebih dari 8 karakter dan kurang dari 15 karakter, mengandung huruf, angka, dan simbol.")}</Text>
+                      <Text>
+                        {tr(
+                          "Must be between 8 and 15 characters, containing letters, numbers, and symbols.",
+                          "8–15 karakter (kombinasi huruf, angka, dan simbol)."
+                        )}
+                      </Text>
                     </span>
                   )}
                 </div>
               </div>
 
               {formErrors.general && (
-                <div className="p-3 rounded-xl border border-red-300 bg-red-50 text-red-600 text-xs font-semibold">
+                <div className="p-2.5 rounded-xl border border-red-300 bg-red-50 text-red-600 text-xs font-semibold">
                   <Text dynamic>{formErrors.general}</Text>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => setSelectedCandidate(null)}
                   style={{ fontFamily: FONT_HEADING }}
-                  className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold cursor-pointer"
+                  className="py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold cursor-pointer"
                 >
                   <Text>{tr("Cancel", "Batal")}</Text>
                 </button>
@@ -1363,7 +1403,7 @@ function SmkiDashboardInner() {
                   type="submit"
                   disabled={isSubmitting}
                   style={{ fontFamily: FONT_HEADING }}
-                  className="py-2.5 px-4 rounded-xl bg-[#155DFC] hover:bg-[#0f48c7] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  className="py-2 px-4 rounded-xl bg-[#155DFC] hover:bg-[#0f48c7] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {isSubmitting ? <Text>{tr("Saving...", "Menyimpan...")}</Text> : <Text>{tr("Activate Account", "Aktifkan Akun")}</Text>}
                 </button>

@@ -107,6 +107,12 @@ function isValidPositionForDepartment(position: string, department: string): boo
   return VALID_POSITION_DEPARTMENTS[position] === department;
 }
 
+function truncateText(text: string, maxLength = 24): string {
+  const clean = (text || "").trim();
+  if (clean.length <= maxLength) return clean;
+  return `${clean.slice(0, maxLength).trimEnd()}…`;
+}
+
 function EditIcon() {
   return (
     <svg
@@ -969,7 +975,7 @@ function AccountMaintainInner() {
                             {employee.initial}
                           </span>
                           <span title={employee.name} className="truncate">
-                            {employee.name}
+                            {truncateText(employee.name, 25)}
                           </span>
                         </div>
 

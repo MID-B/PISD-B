@@ -101,19 +101,19 @@ function LoginContent() {
     if (newAttempts >= 5) {
       setIsLocked(true);
       setIsPermanentlyBlocked(true);
-      setErrorMessage('Your account has been blocked. Please contact the IT administrator.');
+      setErrorMessage('Akun Anda telah diblokir. Silakan hubungi administrator IT.');
     } else if (newAttempts === 4) {
       setErrorMessage(
-        `${customMessage} Warning: 1 more failed attempt will block your account!`
+        `${customMessage} Peringatan: 1 kali percobaan gagal lagi akan memblokir akun Anda!`
       );
     } else if (newAttempts === 3) {
       setIsLocked(true);
       setCountdown(30);
       setErrorMessage(
-        'Too many failed login attempts (3/5). Please wait 30 seconds before trying again.'
+        'Terlalu banyak percobaan login gagal (3/5). Silakan tunggu 30 detik sebelum mencoba lagi.'
       );
     } else {
-      setErrorMessage(`${customMessage} (Remaining attempts: ${5 - newAttempts})`);
+      setErrorMessage(`${customMessage} (Sisa percobaan: ${5 - newAttempts})`);
     }
   };
 
@@ -125,27 +125,28 @@ function LoginContent() {
     if (isLocked || isPermanentlyBlocked) return;
 
     if (!email.trim() || !password.trim()) {
-      setErrorMessage('Email and Password are required.');
+      setErrorMessage('Email dan password wajib diisi.');
       return;
     }
 
-    if (!validateEmailFormat(email)) {
-      setErrorMessage('Invalid email format (example: name@andima.co.id).');
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail.endsWith('@andima.co.id')) {
+      setErrorMessage('Email harus menggunakan domain @andima.co.id.');
       return;
     }
 
     const cleanPassword = password.trim();
     if (cleanPassword.length < 8) {
-      setErrorMessage('The password must be at least 8 characters long.');
+      setErrorMessage('Password harus memiliki minimal 8 karakter.');
       return;
     }
     if (cleanPassword.length > 15) {
-      setErrorMessage('Password cannot exceed 15 characters.');
+      setErrorMessage('Password tidak boleh melebihi 15 karakter.');
       return;
     }
     if (!validatePasswordStrength(password)) {
       setErrorMessage(
-        'The password must contain a combination of letters, numbers, and special characters.'
+        'Password harus mengandung kombinasi huruf, angka, dan karakter khusus.'
       );
       return;
     }
@@ -367,7 +368,7 @@ function LoginContent() {
                   <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 20 20">
                     <path d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" />
                   </svg>
-                  <span className="min-w-0 break-words"><Text dynamic>{errorMessage}</Text></span>
+                  <span className="min-w-0 break-words">{errorMessage}</span>
                 </div>
               )}
 
@@ -376,7 +377,7 @@ function LoginContent() {
                   <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                   </svg>
-                  <span className="min-w-0 break-words"><Text dynamic>{successMessage}</Text></span>
+                  <span className="min-w-0 break-words">{successMessage}</span>
                 </div>
               )}
 
@@ -386,11 +387,15 @@ function LoginContent() {
                 disabled={isLocked || isPermanentlyBlocked || isSigningIn}
                 className="w-full py-3.5 sm:py-4 px-5 text-white font-extrabold rounded-xl text-sm tracking-wider uppercase transition-all mt-1 sm:mt-2 disabled:opacity-50 bg-[#3B6FF5] hover:bg-[#2B5CE5] shadow-[0_8px_25px_rgba(59,111,245,0.4)] active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed font-[family-name:var(--font-poppins)]"
               >
-                <Text dynamic>{isPermanentlyBlocked
-                  ? 'ACCOUNT BLOCKED'
-                  : isLocked
-                    ? `Please wait ${countdown}s`
-                    : isSigningIn ? 'SIGNING IN…' : 'LOGIN'}</Text>
+                <Text dynamic>
+                  {isPermanentlyBlocked
+                    ? 'AKUN DIBLOKIR'
+                    : isLocked
+                      ? `Silakan tunggu ${countdown} detik`
+                      : isSigningIn
+                        ? 'SEDANG MASUK…'
+                        : 'LOGIN'}
+                </Text>
               </button>
 
               <Link
