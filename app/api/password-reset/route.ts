@@ -230,10 +230,15 @@ export async function POST(request: Request) {
       if (!template || template.auth_user_id !== authUser.id) {
         return responseError('Face template is not registered for this email.', 404, 'TEMPLATE_NOT_FOUND');
       }
-      if (template.embedding_model !== 'insightface-mobilenet-swish' || !Array.isArray(template.descriptors)) {
+      let verificationTemplate = template;
+      if (process.env.NEON_FACE_TEMPLATE_SHADOW === '1') {
+        const { readMatchingNeonFaceTemplate } = await import('@/lib/neon-face-template');
+        verificationTemplate = await readMatchingNeonFaceTemplate(authUser.id, template);
+      }
+      if (verificationTemplate.embedding_model !== 'insightface-mobilenet-swish' || !Array.isArray(verificationTemplate.descriptors)) {
         return responseError('The saved face template is not compatible with this scanner.', 409, 'TEMPLATE_INCOMPATIBLE');
       }
-      const descriptors = template.descriptors.filter(isNumberArray);
+      const descriptors = verificationTemplate.descriptors.filter(isNumberArray);
       if (descriptors.length < 5 || descriptors.length > 30) {
         return responseError('The saved face template is incomplete. Contact HR Admin.', 409, 'TEMPLATE_INVALID');
       }
