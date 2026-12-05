@@ -37,9 +37,24 @@ export default function ProfileContent() {
     void (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { if (active) setLoading(false); return; }
-      const { data } = await supabase.from('b2_register')
-        .select('full_name,email,phone,position_id,departement_id')
-        .eq('id', user.id).maybeSingle();
+      let data: { full_name: string | null; email: string | null; phone: string | null; position_id: string | null; departement_id: string | null } | null = null;
+      if (process.env.NEXT_PUBLIC_NEON_PROFILE_SHADOW === '1') {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          try {
+            const response = await fetch('/api/profile/neon', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+            if (response.ok) data = (await response.json()).data;
+          } catch {
+            // Keep the existing profile path available when the migration endpoint is unavailable.
+          }
+        }
+      }
+      if (!data) {
+        const result = await supabase.from('b2_register')
+          .select('full_name,email,phone,position_id,departement_id')
+          .eq('id', user.id).maybeSingle();
+        data = result.data;
+      }
       const [{ data: position }, { data: department }] = data
         ? await Promise.all([
             supabase.from('d3_positions').select('title').eq('id', data.position_id).maybeSingle(),
