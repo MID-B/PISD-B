@@ -15,6 +15,7 @@ const tables = [
   { name: 'b3_log_login', key: 'id' },
   { name: 'd2_accepted_employees', key: 'application_id' },
   { name: 'd3_face_biometric_templates', key: 'auth_user_id' },
+  { name: 'd3_employee', key: 'id' },
   { name: 'd3_positions', key: 'id' },
   { name: 'd3_departments', key: 'id' },
   { name: 'd1_job_positions', key: 'id' },
