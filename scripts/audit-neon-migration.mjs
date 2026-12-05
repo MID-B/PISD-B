@@ -37,6 +37,18 @@ export function compareKeys(source, destination) {
   return { matched, onlySupabase: a.size - matched, onlyNeon: b.size - matched };
 }
 
+export function compareProfileFields(source, destination) {
+  const fields = ['auth_user_id', 'position_id', 'departement_id', 'is_active', 'employee_id'];
+  const targets = new Map(destination.map((row) => [String(row.id), row]));
+  const differences = Object.fromEntries(fields.map((field) => [field, 0]));
+  for (const row of source) {
+    const match = targets.get(String(row.id));
+    if (!match) continue;
+    for (const field of fields) if ((row[field] ?? null) !== (match[field] ?? null)) differences[field]++;
+  }
+  return differences;
+}
+
 async function readSupabaseIds(client, table, key) {
   const ids = [];
   for (let start = 0; ; start += 1000) {
@@ -73,6 +85,19 @@ export async function audit() {
         const comparison = compareKeys(sourceIds, targetRows.map((row) => row.id));
         if (comparison.onlySupabase || comparison.onlyNeon) different = true;
         Object.assign(result, comparison);
+      }
+      if (name === 'b2_register') {
+        const columns = 'id,auth_user_id,position_id,departement_id,is_active,employee_id';
+        const [profiles, neonProfiles] = await Promise.all([
+          source.from(name).select(columns),
+          sql.query(`SELECT ${columns} FROM public.b2_register`),
+        ]);
+        if (profiles.error || !profiles.data || profiles.data.length !== supabaseCount.count) {
+          throw new Error('Profil tidak lengkap untuk dibandingkan.');
+        }
+        const fields = compareProfileFields(profiles.data, neonProfiles);
+        if (Object.values(fields).some((count) => count > 0)) different = true;
+        Object.assign(result, { profileFieldDifferences: fields });
       }
       console.log(JSON.stringify(result));
     } catch {
