@@ -1,6 +1,6 @@
 
 import { supabase } from "@/lib/supabaseClient";
-import { useNeonLoginHistory } from "@/lib/mid-data-source";
+import { strictNeonLoginHistory, useNeonLoginHistory } from "@/lib/mid-data-source";
 
 const LOGIN_LOG_SESSION_KEY = "b3_log_login_id";
 const LOG_TIME_ZONE = "Asia/Jakarta";
@@ -126,7 +126,7 @@ export async function recordLogin(): Promise<void> {
       if (typeof window !== 'undefined') window.sessionStorage.setItem(LOGIN_LOG_SESSION_KEY, id);
       return;
     }
-    if (response.status !== 409) throw new Error('Gagal menyimpan riwayat login.');
+    if (response.status !== 409 || strictNeonLoginHistory) throw new Error('Gagal menyimpan riwayat login.');
   }
 
   const {

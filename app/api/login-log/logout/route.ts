@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
-import { useNeonLoginHistory } from '@/lib/mid-data-source';
+import { strictNeonLoginHistory, useNeonLoginHistory } from '@/lib/mid-data-source';
 
 export const runtime = 'nodejs';
 
@@ -25,7 +25,8 @@ export async function POST(request: Request) {
     if (authError || !user) return Response.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
     if (useNeonLoginHistory) {
       const { closeNeonLogin } = await import('@/lib/neon-login-log');
-      if (await closeNeonLogin(user.id)) return Response.json({ success: true, logged: true });
+      const logged = await closeNeonLogin(user.id);
+      if (logged || strictNeonLoginHistory) return Response.json({ success: true, logged });
     }
 
     // b3_log_login.register_id stores b2_register.id, which may differ from Auth's user.id.

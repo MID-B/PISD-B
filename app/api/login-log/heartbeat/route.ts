@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
-import { useNeonLoginHistory } from '@/lib/mid-data-source';
+import { strictNeonLoginHistory, useNeonLoginHistory } from '@/lib/mid-data-source';
 
 export const runtime = 'nodejs';
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       if (!profile || profile.is_active === false) return Response.json({ success: true, logged: false });
       const { heartbeatNeonLogin } = await import('@/lib/neon-login-log');
       const logged = await heartbeatNeonLogin(profile.id, request.headers.get('x-resume-login-session') === 'true');
-      if (logged) return Response.json({ success: true, logged });
+      if (logged || strictNeonLoginHistory) return Response.json({ success: true, logged });
     }
 
     // b3_log_login.register_id stores b2_register.id, not necessarily Auth's user.id.
