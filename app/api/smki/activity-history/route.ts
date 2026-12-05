@@ -1,10 +1,10 @@
 import { gzipSync } from 'node:zlib';
 import { createClient } from '@supabase/supabase-js';
-import { useNeonActivityEvents, useNeonActivityReads, useNeonLoginHistory } from '@/lib/mid-data-source';
+import { useNeonActivityEvents, useNeonActivityReads, useNeonActivityHybrid, useNeonLoginHistory } from '@/lib/mid-data-source';
 import { checkReportAccess } from '@/lib/report-access';
 import { getNeonAuthPreview, getNeonAuthProfile } from '@/lib/neon-auth';
 import { readNeon } from '@/lib/neon';
-import type { StoredLogin } from '@/app/smki/log-activity/model';
+import type { StoredActivity, StoredLogin } from '@/app/smki/log-activity/model';
 import type { Prisma } from '@/lib/generated/prisma/client';
 
 export const runtime = 'nodejs';
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'private, no-store' };
   const token = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
   const auth = token ? null : getNeonAuthPreview();
-  if (!auth && !useNeonActivityReads && !useNeonActivityEvents) return new Response(null, { status: 404, headers });
+  if (!auth && !useNeonActivityReads && !useNeonActivityEvents && !useNeonActivityHybrid) return new Response(null, { status: 404, headers });
 
   try {
     if (auth) {
@@ -46,8 +46,8 @@ export async function GET(request: Request) {
       });
       const status = await checkReportAccess(client, token, 'SMKI');
       if (status !== 200) return new Response(null, { status, headers });
-      if (useNeonActivityEvents && !useNeonActivityReads) {
-        const [profiles, legacyLogins, activities, neonLogins] = await Promise.all([
+      if ((useNeonActivityEvents || useNeonActivityHybrid) && !useNeonActivityReads) {
+        const [profiles, legacyLogins, legacyActivities, neonActivities, neonLogins] = await Promise.all([
           readAll((start, end) => client.from('b2_register')
             .select('id, full_name, email, is_active, departement_id, position:d3_positions!position_id(title), department:d3_departments!departement_id(name)')
             .order('id').range(start, end)),
@@ -55,14 +55,21 @@ export async function GET(request: Request) {
             .select('id, register_id, nama, email, position, departement, tanggal_login, waktu_login, tanggal_logout, waktu_logout, last_seen_at')
             .order('tanggal_login', { ascending: false }).order('waktu_login', { ascending: false })
             .order('id', { ascending: false }).range(start, end)),
-          readNeon((tx) => tx.$queryRaw`
+          readAll<ActivityRow>((start, end) => client.from('b1_activity')
+            .select('id, register_id, user_id, description, ip_address, user_agent, created_at')
+            .order('created_at', { ascending: false }).order('id', { ascending: false }).range(start, end)),
+          readNeon((tx) => tx.$queryRaw<ActivityRow[]>`
             SELECT id, register_id, user_id, description, host(ip_address) AS ip_address, user_agent, created_at
             FROM public.b1_activity
             ORDER BY created_at DESC, id DESC
           `),
-          useNeonLoginHistory ? readNeon(readNeonLogins) : [],
+          (useNeonLoginHistory || useNeonActivityHybrid) ? readNeon(readNeonLogins) : [],
         ]);
-        const logins = useNeonLoginHistory ? mergeDailyLogins(legacyLogins, neonLogins) : legacyLogins;
+        const allowedProfiles = new Set(profiles.map((profile) => profile.id));
+        const activities = mergeActivities(legacyActivities, neonActivities, allowedProfiles);
+        const permittedNeonLogins = neonLogins.filter((row) => row.register_id && allowedProfiles.has(row.register_id));
+        const logins = useNeonLoginHistory ? mergeDailyLogins(legacyLogins, permittedNeonLogins)
+          : useNeonActivityHybrid ? mergeById(legacyLogins, permittedNeonLogins) : legacyLogins;
         return historyResponse(request, { profiles, activities, logins }, headers);
       }
     }
@@ -89,6 +96,23 @@ export async function GET(request: Request) {
   } catch {
     return Response.json({ error: 'Riwayat aktivitas belum bisa dimuat.' }, { status: 503, headers });
   }
+}
+
+type ActivityRow = Omit<StoredActivity, 'browser'> & { user_agent: string | null };
+
+function mergeById<T extends { id: string }>(legacy: T[], neon: T[]) {
+  const rows = new Map(neon.map((row) => [row.id, row]));
+  for (const row of legacy) rows.set(row.id, row);
+  return [...rows.values()];
+}
+
+function mergeActivities(legacy: ActivityRow[], neon: ActivityRow[], allowedProfiles: Set<string>) {
+  const rows = new Map<string, ActivityRow>();
+  for (const row of neon) {
+    if ((row.register_id && allowedProfiles.has(row.register_id)) || (row.user_id && allowedProfiles.has(row.user_id))) rows.set(row.id, row);
+  }
+  for (const row of legacy) rows.set(row.id, row);
+  return [...rows.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id));
 }
 
 type LoginWithHeartbeat = Omit<StoredLogin, 'tanggal_login'> & {
@@ -132,12 +156,20 @@ function mergeDailyLogins(legacy: LoginWithHeartbeat[], neon: LoginWithHeartbeat
 }
 
 async function readAll<T>(readPage: (start: number, end: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
-  const rows: T[] = [];
   const size = 500;
-  for (let start = 0; ; start += size) {
+  async function page(start: number) {
     const { data, error } = await readPage(start, start + size - 1);
     if (error || !data) throw new Error('Gagal membaca profil atau sesi SMKI.');
-    rows.push(...data);
-    if (data.length < size) return rows;
+    return data;
+  }
+  const first = await page(0);
+  const rows = [...first];
+  if (first.length < size) return rows;
+  for (let start = size; ; start += size * 4) {
+    const pages = await Promise.all(Array.from({ length: 4 }, (_, index) => page(start + index * size)));
+    for (const data of pages) {
+      rows.push(...data);
+      if (data.length < size) return rows;
+    }
   }
 }

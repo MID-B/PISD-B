@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabaseClient';
-import { useNeonActivityEvents, useNeonActivityReads } from '@/lib/mid-data-source';
+import { useNeonActivityEvents, useNeonActivityReads, useNeonActivityHybrid } from '@/lib/mid-data-source';
 import { formatUserAgent } from '@/query/activity';
 import { buildAccountHistories, type AccountProfile, type StoredActivity, type StoredLogin } from './model';
 
@@ -65,7 +65,7 @@ async function readNeonHistory(signal: AbortSignal, useSupabaseSession: boolean)
 }
 
 export async function loadAccountHistories(signal: AbortSignal, source: 'supabase' | 'neon' = 'supabase') {
-  const { profiles, activities, logins } = await (source === 'neon' || useNeonActivityReads || useNeonActivityEvents
+  const { profiles, activities, logins } = await (source === 'neon' || useNeonActivityReads || useNeonActivityEvents || useNeonActivityHybrid
     ? readNeonHistory(signal, source === 'supabase')
     : readSupabaseHistory(signal));
   // Most records share a browser string; parse each distinct value only once per load.

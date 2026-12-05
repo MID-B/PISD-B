@@ -27,6 +27,9 @@ SUPABASE_SERVICE_ROLE_KEY=
 NEON_DATABASE_URL=
 NEXT_PUBLIC_NEON_MID_READS=0
 
+# Opsional: gabungkan riwayat aktivitas SMKI dari Supabase dan Neon
+NEXT_PUBLIC_NEON_ACTIVITY_HYBRID=0
+
 # Opsional untuk terjemahan teks dinamis
 AZURE_TRANSLATOR_KEY=
 AZURE_TRANSLATOR_REGION=
@@ -39,6 +42,8 @@ npm run dev
 ```
 
 Buka http://localhost:3000 dan gunakan akun yang berwenang. Restart server setelah mengubah environment. Untuk membaca laporan MID dari Neon, isi `NEON_DATABASE_URL` dan set `NEXT_PUBLIC_NEON_MID_READS=1`; login dan validasi hak akses tetap memakai Supabase.
+
+Untuk menggabungkan riwayat Log Activity SMKI dari Supabase dan Neon, isi `NEON_DATABASE_URL` dan set `NEXT_PUBLIC_NEON_ACTIVITY_HYBRID=1`. Akun yang ditampilkan mengikuti akses Supabase; catatan baru tetap disimpan sesuai konfigurasi yang sudah ada. Flag ini tidak menyinkronkan atau memindahkan data antar database.
 
 ## Build dan pengujian
 
