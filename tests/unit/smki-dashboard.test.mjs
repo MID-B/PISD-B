@@ -28,7 +28,7 @@ for (const subView of ['dashboard', 'log-activity', 'profile']) {
         auth: { getSession: async () => ({ data: { session: { user: { id: 'it-user' } } } }) },
         from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { departement_id: 'it', full_name: 'IT User', is_active: true }, error: null }) }) }) }),
       },
-      setCurrentUserFullName() {}, setIsLoading(value) { loading = value; },
+      setCurrentUserFullName() {}, setDashboardError() {}, setIsLoading(value) { loading = value; },
       fetchDashboardData: async () => { dashboardReads++; },
     };
     const source = ts.transpileModule(`this.run = ${checkAccess};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
