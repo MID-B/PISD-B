@@ -11,10 +11,11 @@ test('jumlah sama tidak menyembunyikan ID yang berbeda', () => {
 });
 
 test('perbedaan hak akses dan status akun dihitung tanpa menampilkan data akun', () => {
-  const source = [{ id: 'a', is_active: true, departement_id: 'd1' }];
-  const destination = [{ id: 'a', is_active: false, departement_id: 'd2' }];
+  const source = [{ id: 'a', is_active: true, departement_id: 'd1', full_name: 'Nama baru' }];
+  const destination = [{ id: 'a', is_active: false, departement_id: 'd2', full_name: 'Nama lama' }];
   const result = compareProfileFields(source, destination);
   assert.equal(result.is_active, 1);
   assert.equal(result.departement_id, 1);
   assert.equal(result.auth_user_id, 0);
+  assert.equal(result.full_name, 1);
 });

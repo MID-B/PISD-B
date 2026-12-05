@@ -38,7 +38,7 @@ export function compareKeys(source, destination) {
 }
 
 export function compareProfileFields(source, destination) {
-  const fields = ['auth_user_id', 'position_id', 'departement_id', 'is_active', 'employee_id'];
+  const fields = ['auth_user_id', 'position_id', 'departement_id', 'is_active', 'employee_id', 'full_name', 'email', 'phone'];
   const targets = new Map(destination.map((row) => [String(row.id), row]));
   const differences = Object.fromEntries(fields.map((field) => [field, 0]));
   for (const row of source) {
@@ -87,7 +87,7 @@ export async function audit() {
         Object.assign(result, comparison);
       }
       if (name === 'b2_register') {
-        const columns = 'id,auth_user_id,position_id,departement_id,is_active,employee_id';
+        const columns = 'id,auth_user_id,position_id,departement_id,is_active,employee_id,full_name,email,phone';
         const [profiles, neonProfiles] = await Promise.all([
           source.from(name).select(columns),
           sql.query(`SELECT ${columns} FROM public.b2_register`),
