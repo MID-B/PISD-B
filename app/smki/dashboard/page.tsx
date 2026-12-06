@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Text, LanguageInput, LanguageSwitcher, useUiText, getUiText } from "@/components/language";
+import { Text, LanguageSwitcher, useUiText, getUiText } from "@/components/language";
 import ProfileContent from "@/components/profile/ProfileContent";
 import LogActivity from "@/app/smki/log-activity";
 import SmkiSidebar from "@/components/smki-sidebar";
@@ -324,7 +324,9 @@ function SmkiDashboardInner() {
   const [isLoading, setIsLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
   const [currentUserFullName, setCurrentUserFullName] = useState("Loading...");
   const [successMessage, setSuccessMessage] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -372,13 +374,6 @@ function SmkiDashboardInner() {
     : subView === "log-activity"
       ? "Log Activity"
       : "Dashboard";
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (window.innerWidth >= 1024) setIsSidebarOpen(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     const el = historyBodyRef.current;
@@ -693,8 +688,8 @@ function SmkiDashboardInner() {
     }
   };
 
-  if (isLoading) {
-  return <SmkiDashboardSkeleton />;
+  if (isLoading && subView === "dashboard") {
+    return <SmkiDashboardSkeleton />;
   }
 
   const deptColumns = [

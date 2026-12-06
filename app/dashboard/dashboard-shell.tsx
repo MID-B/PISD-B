@@ -230,7 +230,6 @@ function MidPillLanguageSwitcher() {
 }
 
 export function Sidebar({
-  onHide,
   onLogout,
   positionLabel = 'Pengguna',
   signingOut = false,
@@ -251,12 +250,6 @@ export function Sidebar({
 
   const currentPath = pathname.replace(/\/+$/, '');
   const isBusy = signingOut || localSigningOut;
-
-  const handleNavClick = () => {
-    if (onHide && typeof window !== 'undefined' && window.innerWidth < 1024) {
-      onHide();
-    }
-  };
 
   const handleLogoutClick = async () => {
     if (onLogout) {
@@ -283,7 +276,7 @@ export function Sidebar({
   return (
     <aside
       aria-label="Main Navigation"
-      className="flex h-full w-[260px] max-w-[85vw] flex-col justify-between bg-[#0F2342] text-white select-none shadow-xl font-sans"
+      className="flex h-full w-[260px] flex-col justify-between bg-[#0F2342] text-white select-none shadow-xl font-sans"
     >
       <div>
         {/* Brand Header */}
@@ -345,7 +338,6 @@ export function Sidebar({
                     <Link
                       key={item.key}
                       href={item.href}
-                      onClick={handleNavClick}
                       aria-current={isActive ? 'page' : undefined}
                       className={`flex h-[36px] items-center rounded-[8px] px-3 text-[14px] transition-colors ${
                         isActive
@@ -408,14 +400,19 @@ function SupabaseDashboardShell({
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
-  const [profile, setProfile] = useState<HeaderProfile>(() => lastHeaderProfile?.profile ?? { name: 'Memuat…', position: '' });
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
+  const [profile, setProfile] = useState<HeaderProfile>(
+    () => lastHeaderProfile?.profile ?? { name: 'Memuat…', position: '' }
+  );
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [enableTransition, setEnableTransition] = useState(false);
 
-  // FIX: sidebar kebuka default cuma di layar laptop (>=1024px). HP & tablet pakai overlay.
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-      setIsSidebarOpen(true);
-    }
+    const frame = requestAnimationFrame(() => {
+      setEnableTransition(true);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   async function handleLogout() {
@@ -561,31 +558,36 @@ function SupabaseDashboardShell({
       : ['MID', roleLabel, currentBreadcrumb];
 
   return (
-    // FIX: w-screen -> w-full (w-screen ikut menghitung scrollbar, bikin geser horizontal di Windows)
     <main className="relative flex h-dvh w-full overflow-hidden bg-black m-0 p-0 box-border">
-      {/* FIX: backdrop tampil sampai di bawah lg (1024px) */}
-      {isSidebarOpen && (
-        <div
-          onClick={() => setIsSidebarOpen(false)}
-          aria-hidden="true"
-          className="fixed inset-0 z-30 bg-slate-900/45 backdrop-blur-[2px] lg:hidden"
+      <div
+        onClick={() => setIsSidebarOpen(false)}
+        aria-hidden="true"
+        className={`fixed inset-0 z-30 bg-slate-900/45 backdrop-blur-[2px] lg:hidden ${
+          enableTransition ? 'transition-opacity duration-300' : ''
+        } ${
+          isSidebarOpen
+            ? 'opacity-100 pointer-events-auto'
+            : 'opacity-0 pointer-events-none'
+        }`}
+      />
+      <div
+        className={`fixed inset-y-0 left-0 z-40 h-dvh shrink-0 overflow-hidden lg:relative lg:z-auto ${
+          enableTransition ? 'transition-[width,transform] duration-300 ease-in-out' : ''
+        } ${
+          isSidebarOpen
+            ? 'w-[260px] translate-x-0'
+            : 'w-[260px] -translate-x-full lg:w-0 lg:translate-x-0'
+        }`}
+      >
+        <Sidebar
+          onLogout={() => {
+            void handleLogout();
+          }}
+          positionLabel={roleLabel}
+          signingOut={signingOut}
+          logoutError={logoutError}
         />
-      )}
-
-      {/* FIX: sidebar jadi overlay di HP & tablet, baru "nempel" di layar laptop (lg) */}
-      {isSidebarOpen && (
-        <div className="fixed inset-y-0 left-0 z-40 h-dvh shrink-0 lg:relative">
-          <Sidebar
-            onHide={() => setIsSidebarOpen(false)}
-            onLogout={() => {
-              void handleLogout();
-            }}
-            positionLabel={roleLabel}
-            signingOut={signingOut}
-            logoutError={logoutError}
-          />
-        </div>
-      )}
+      </div>
 
       <section className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-white box-border">
         {/* TOP BAR / HEADER */}
@@ -611,13 +613,10 @@ function SupabaseDashboardShell({
             >
               |
             </span>
-
-            {/* Compact breadcrumb (HP & Tablet saat ruang sempit): tampilkan nama halaman aktif saja */}
             <span className="lg:hidden truncate text-[13px] font-semibold text-[#1565d8]">
               <Text dynamic>{breadcrumbs[breadcrumbs.length - 1]}</Text>
             </span>
 
-            {/* Full breadcrumb path (Layar lebar ≥ 1024px): satu baris rapi tanpa wrap */}
             <nav
               aria-label="Breadcrumb"
               className="hidden lg:flex min-w-0 flex-nowrap items-center overflow-hidden text-[13px] font-medium whitespace-nowrap"
@@ -702,7 +701,6 @@ function SupabaseDashboardShell({
         </header>
 
         {/* KONTEN HALAMAN */}
-        {/* FIX: <main> di dalam <main> diganti <div> (HTML invalid) */}
         <div
           className={`min-h-0 flex-1 bg-[#f1f3fc] box-border ${
             activePage === 'dashboard'

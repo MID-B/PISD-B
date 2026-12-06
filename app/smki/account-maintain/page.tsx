@@ -221,7 +221,9 @@ function AccountMaintainInner() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+  typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
   const [currentUserFullName, setCurrentUserFullName] = useState("Loading...");
   const [successMessage, setSuccessMessage] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -270,13 +272,6 @@ function AccountMaintainInner() {
     setSuccessMessage(msg);
     setTimeout(() => setSuccessMessage(""), 5000);
   };
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      if (window.innerWidth >= 768) setIsSidebarOpen(true);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
