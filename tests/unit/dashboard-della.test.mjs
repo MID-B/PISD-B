@@ -26,6 +26,27 @@ test('MID dashboard rejects missing session and validates period before reading 
   assert.equal(reads, 0);
 });
 
+test('MID dashboard keeps financial data when Neon denies KPI access', async () => {
+  const client = { from() { return { select() { return this; }, order() { return this; }, range: async () => ({ data: [{ overall_score: 80 }, { overall_score: 100 }], error: null }) }; } };
+  const route = load('app/api/dashboard/route.ts', {
+    'next/server': next, '@supabase/supabase-js': { createClient: () => client },
+    '@/lib/report-access': { checkReportAccess: async () => 200 },
+    '@/lib/neon-auth': { getNeonAuthPreview: () => null },
+    '@/lib/neon': { readNeon: async (fn) => fn({ $queryRaw: async (sql) => {
+      const query = sql.join('');
+      if (query.includes('d4_kpi_assessments')) throw Error('permission denied');
+      if (query.includes('c1_get_sales_overview_analytics') || query.includes('c1_get_sales_overview_macro')) return [];
+      if (query.includes('outstanding')) return [{ outstanding: 12 }];
+      return [{ period_month: '2026-01-01', total_revenue: 100, total_profit: 40 }];
+    } }) },
+  }, env);
+  const response = await route.GET(new Request('http://localhost/api/dashboard?start_period=2026-01&end_period=2026-12', { headers: { authorization: 'Bearer x' } }));
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.data.avg_kpi_score, 90);
+  assert.equal(result.data.summary.profit, 40);
+});
+
 test('SMKI dashboard serves current permitted rows and excludes Neon-only records', async () => {
   const registered = [{ id: 'current', full_name: 'Newest' }];
   const accepted = [{ application_id: 'permitted', full_name: 'Candidate' }];
@@ -42,4 +63,20 @@ test('SMKI dashboard serves current permitted rows and excludes Neon-only record
   assert.deepEqual(result.registered, registered);
   assert.deepEqual(result.accepted, accepted);
   assert.equal(route.POST, undefined);
+});
+
+test('SMKI dashboard keeps Supabase data when Neon denies access', async () => {
+  const registered = [{ id: 'current', full_name: 'User' }];
+  const accepted = [{ application_id: 'candidate', full_name: 'Candidate' }];
+  const client = { from(table) { const result = { data: table === 'b2_register' ? registered : accepted, error: null }; return { select() { return { order() { return Promise.resolve(result); }, then(resolve) { return Promise.resolve(result).then(resolve); } }; } }; } };
+  const route = load('app/api/smki/dashboard/route.ts', {
+    'next/server': next, '@supabase/supabase-js': { createClient: () => client },
+    '@/lib/report-access': { checkReportAccess: async () => 200 },
+    '@/lib/neon': { readNeon: async () => { throw Error('permission denied'); } },
+  }, env);
+  const response = await route.GET(new Request('http://localhost/api/smki/dashboard', { headers: { authorization: 'Bearer x' } }));
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(result.registered, registered);
+  assert.deepEqual(result.accepted, accepted);
 });

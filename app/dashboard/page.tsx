@@ -43,9 +43,7 @@ function calculateAvgKpiScore(rows: KpiScoreRow[] | null | undefined): number {
   if (!Array.isArray(rows) || rows.length === 0) return 0;
 
   const scores = rows
-    .map((row) => row?.overall_score)
-    .filter((score) => score !== null && score !== undefined && score !== '')
-    .map(Number)
+    .map((row) => Number(row?.overall_score))
     .filter((score) => Number.isFinite(score));
 
   if (scores.length === 0) return 0;
@@ -87,8 +85,8 @@ export default function SalesPerformance() {
   const [avgKpiScore, setAvgKpiScore] = useState<number>(0);
   const [activeCustomers, setActiveCustomers] = useState<number>(0);
   const [completedTasksCount, setCompletedTasksCount] = useState<number>(0);
-  const [totalRevenueVal, setTotalRevenueVal] = useState<number | null>(null);
-  const [totalCostVal, setTotalCostVal] = useState<number | null>(null);
+  const [totalRevenueVal, setTotalRevenueVal] = useState<number | null>(useNeonMidReads ? null : 0);
+  const [totalCostVal, setTotalCostVal] = useState<number | null>(useNeonMidReads ? null : 0);
   const [totalProfitVal, setTotalProfitVal] = useState<number | null>(useNeonMidReads ? null : 0);
   const [totalOutstandingVal, setTotalOutstandingVal] = useState<number | null>(useNeonMidReads ? null : 0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -201,10 +199,10 @@ export default function SalesPerformance() {
           const series = Array.isArray(tJson?.data?.series) ? tJson.data.series : [];
           if (controller.signal.aborted || series.length === 0) return;
 
-          const sumRev = series.reduce((acc: number, row: Record<string, unknown>) => acc + Number(row?.revenue || 0), 0);
-          const sumCost = series.reduce((acc: number, row: Record<string, unknown>) => acc + Number(row?.cost || 0), 0);
-          const sumProfit = series.reduce((acc: number, row: Record<string, unknown>) => acc + Number(row?.profit || 0), 0);
-          const sumOut = series.reduce((acc: number, row: Record<string, unknown>) => acc + Number(row?.outstanding || 0), 0);
+          const sumRev = series.reduce((acc: number, row: any) => acc + Number(row?.revenue || 0), 0);
+          const sumCost = series.reduce((acc: number, row: any) => acc + Number(row?.cost || 0), 0);
+          const sumProfit = series.reduce((acc: number, row: any) => acc + Number(row?.profit || 0), 0);
+          const sumOut = series.reduce((acc: number, row: any) => acc + Number(row?.outstanding || 0), 0);
 
           applyCcrNumbers({
             revenue: sumRev,
@@ -217,6 +215,11 @@ export default function SalesPerformance() {
       } catch (macroErr) {
         if (!controller.signal.aborted) {
           console.error('Error fetchMacroSummary:', macroErr);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setTotalRevenueVal((prev) => (prev === null ? 0 : prev));
+          setTotalCostVal((prev) => (prev === null ? 0 : prev));
         }
       }
     }
@@ -493,7 +496,7 @@ export default function SalesPerformance() {
             <div className="flex flex-col gap-1.5 flex-1 min-h-0">
               <div className={`${CARD_BASE} bg-[#8057E8]/10 border border-[#8057E8]/30`}>
                 <span className={`${LABEL_TEXT} text-[#8057E8]`}>
-                  <Text>Require Employee</Text>
+                  <Text>Posisi Dibutuhkan</Text>
                 </span>
                 <span className={`${BIG_NUMBER} text-[#8057E8]`}>
                   {requireEmployeeCount}{' '}
@@ -502,7 +505,7 @@ export default function SalesPerformance() {
                   </span>
                 </span>
                 <span className={`${HINT_TEXT} text-[#8057E8]/80`}>
-                  <Text>Posisi berstatus active</Text>
+                  <Text>Posisi yang dibutuhkan perusahaan</Text>
                 </span>
               </div>
 
@@ -532,7 +535,7 @@ export default function SalesPerformance() {
                   </span>
                 </span>
                 <span className={`${HINT_TEXT} text-[#8057E8]/80`}>
-                  <Text>Rata-rata overall_score karyawan</Text>
+                  <Text>Rata-rata skor keseluruhan karyawan</Text>
                 </span>
               </div>
             </div>

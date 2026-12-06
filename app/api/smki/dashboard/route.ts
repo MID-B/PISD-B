@@ -44,11 +44,11 @@ export async function GET(request: Request) {
       readNeon((tx) => tx.$queryRaw<Row[]>`
         SELECT id, employee_id, full_name, email, departement_id, position_id, is_active, created_at::text
         FROM public.b2_register ORDER BY created_at DESC NULLS LAST
-      `),
+      `).catch(() => []),
       readNeon((tx) => tx.$queryRaw<Row[]>`
         SELECT application_id, full_name, email, phone_number, position_title, employment_type::text, employment_type_label
         FROM public.d2_accepted_employees
-      `),
+      `).catch(() => []),
     ]);
     return NextResponse.json({
       registered: combineRows(registered.data as Row[], neonRegistered, 'id', registeredFields.split(', ')),
