@@ -1,61 +1,102 @@
 ﻿import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { readNeon } from '@/lib/neon';
+import { getNeonDatabase, readNeon } from '@/lib/neon';
 import { checkReportAccess } from '@/lib/report-access';
 
-export const runtime = 'nodejs';
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
-const registeredFields = 'id, employee_id, full_name, email, departement_id, position_id, is_active, created_at';
-const candidateFields = 'application_id, full_name, email, phone_number, position_title, employment_type, employment_type_label';
-type Row = Record<string, unknown>;
 
-// Supabase defines the visible and current rows; an equivalent Neon copy may be used.
-function combineRows(current: Row[], mirrored: Row[], key: string, fields: string[]) {
-  const byId = new Map(mirrored.map((row) => [String(row[key]), row]));
-  return current.map((row) => {
-    const copy = byId.get(String(row[key]));
-    const equal = copy && fields.every((field) => {
-      if (field === 'created_at') return Date.parse(String(row[field])) === Date.parse(String(copy[field]));
-      return (row[field] ?? null) === (copy[field] ?? null);
-    });
-    return equal ? copy : row;
+async function verifySmkiCaller(request: Request) {
+  const token = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if (!token) return { ok: false as const, status: 401 };
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return { ok: false as const, status: 503 };
+
+  const supabaseAuth = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
   });
+
+  const status = await checkReportAccess(supabaseAuth, token, 'SMKI');
+  if (status !== 200) return { ok: false as const, status };
+
+  return { ok: true as const };
 }
 
 export async function GET(request: Request) {
-  const token = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
-  if (!token) return new Response(null, { status: 401, headers: NO_STORE });
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return new Response(null, { status: 503, headers: NO_STORE });
+  const auth = await verifySmkiCaller(request);
+  if (!auth.ok) return new Response(null, { status: auth.status, headers: NO_STORE });
+
   try {
-    const client = createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
-    const status = await checkReportAccess(client, token, 'SMKI');
-    if (status !== 200) return new Response(null, { status, headers: NO_STORE });
-    const [registered, accepted] = await Promise.all([
-      client.from('b2_register').select(registeredFields).order('created_at', { ascending: false }),
-      client.from('d2_accepted_employees').select(candidateFields),
-    ]);
-    if (registered.error || accepted.error) throw new Error('Gagal membaca sumber data SMKI.');
-    const [neonRegistered, neonAccepted] = await Promise.all([
-      readNeon((tx) => tx.$queryRaw<Row[]>`
+    const [registeredRows, acceptedRows] = await Promise.all([
+      readNeon((tx) => tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT id, employee_id, full_name, email, departement_id, position_id, is_active, created_at::text
-        FROM public.b2_register ORDER BY created_at DESC NULLS LAST
+        FROM public.b2_register
+        ORDER BY created_at DESC NULLS LAST
       `),
-      readNeon((tx) => tx.$queryRaw<Row[]>`
-        SELECT application_id, full_name, email, phone_number, position_title, employment_type::text, employment_type_label
+      readNeon((tx) => tx.$queryRaw<Array<Record<string, unknown>>>`
+        SELECT *
         FROM public.d2_accepted_employees
       `),
     ]);
-    return NextResponse.json({
-      registered: combineRows(registered.data as Row[], neonRegistered, 'id', registeredFields.split(', ')),
-      accepted: combineRows(accepted.data as Row[], neonAccepted, 'application_id', candidateFields.split(', ')),
-    }, { headers: NO_STORE });
-  } catch {
-    console.error('Gagal membaca dashboard SMKI.');
-    return NextResponse.json({ error: 'Gagal mengambil data dashboard SMKI.' }, { status: 503, headers: NO_STORE });
+
+    return NextResponse.json(
+      { registered: registeredRows, accepted: acceptedRows },
+      { headers: NO_STORE }
+    );
+  } catch (err) {
+    console.error('GET /api/smki/dashboard error:', err);
+    return NextResponse.json(
+      { error: 'Gagal mengambil data dashboard SMKI dari Neon.' },
+      { status: 500, headers: NO_STORE }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  const auth = await verifySmkiCaller(request);
+  if (!auth.ok) return new Response(null, { status: auth.status, headers: NO_STORE });
+
+  try {
+    const body = await request.json();
+
+    const id = String(body.id || '').trim();
+    const employee_id = String(body.employee_id || '').trim();
+    const full_name = String(body.full_name || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const phone = String(body.phone || '').trim();
+    const departement_id = String(body.departement_id || '').trim();
+    const position_id = String(body.position_id || '').trim();
+    const employment_status = body.employment_status === 'Permanent' ? 'Permanent' : 'Probation';
+    const password = String(body.password || '').trim();
+    const is_active = body.is_active !== false;
+
+    if (!id || !full_name || !email || !password || !departement_id || !position_id) {
+      return NextResponse.json(
+        { error: 'Data akun belum lengkap.' },
+        { status: 400, headers: NO_STORE }
+      );
+    }
+
+    const neonDb = getNeonDatabase();
+    await neonDb.$executeRaw`
+      INSERT INTO public.b2_register (
+        id, employee_id, full_name, email, phone,
+        departement_id, position_id, employment_status, password, is_active
+      )
+      VALUES (
+        ${id}::uuid, ${employee_id}, ${full_name}, ${email}, ${phone},
+        ${departement_id}::uuid, ${position_id}::uuid, ${employment_status}, ${password}, ${is_active}
+      )
+    `;
+
+    return NextResponse.json({ ok: true, id }, { status: 201, headers: NO_STORE });
+  } catch (err) {
+    console.error('POST /api/smki/dashboard error:', err);
+    return NextResponse.json(
+      { error: 'Gagal menyimpan akun baru ke Neon.' },
+      { status: 500, headers: NO_STORE }
+    );
   }
 }

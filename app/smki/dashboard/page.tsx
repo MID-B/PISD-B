@@ -231,8 +231,8 @@ function SmkiPillLanguageSwitcher() {
   };
 
   useEffect(() => {
-    const timer = window.setTimeout(syncLanguageFromDom, 0);
-    if (!wrapperEl) return () => window.clearTimeout(timer);
+    syncLanguageFromDom();
+    if (!wrapperEl) return;
 
     const observer = new MutationObserver(() => {
       syncLanguageFromDom();
@@ -245,7 +245,7 @@ function SmkiPillLanguageSwitcher() {
       characterData: true,
     });
 
-    return () => { window.clearTimeout(timer); observer.disconnect(); };
+    return () => observer.disconnect();
   }, [wrapperEl]);
 
   const triggerLanguage = (target: "EN" | "ID") => {
@@ -322,7 +322,6 @@ function SmkiDashboardInner() {
   const searchParams = useSearchParams();
 
   const [isLoading, setIsLoading] = useState(true);
-  const [dashboardError, setDashboardError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [currentUserFullName, setCurrentUserFullName] = useState("Loading...");
@@ -374,10 +373,9 @@ function SmkiDashboardInner() {
       : "Dashboard";
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (window.innerWidth >= 1024) setIsSidebarOpen(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
+    if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+      setIsSidebarOpen(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -436,22 +434,20 @@ function SmkiDashboardInner() {
     }
 
     const payload = await res.json();
-    type RegisteredRow = { id: string; employee_id: string | null; full_name: string | null; email: string | null; departement_id: string | null; position_id: string | null; is_active: boolean | null; created_at: string };
-    type CandidateRow = { application_id?: string; id?: string; employee_id?: string; employee_code?: string; full_name?: string; email?: string; phone_number?: string; phone?: string; position_title?: string; position?: string; department?: string; departement?: string; departement_id?: string; employment_status?: string };
-    const regData: RegisteredRow[] = Array.isArray(payload.registered)
+    const regData: Array<Record<string, any>> = Array.isArray(payload.registered)
       ? payload.registered
       : [];
-    const accData: CandidateRow[] = Array.isArray(payload.accepted)
+    const accData: Array<Record<string, any>> = Array.isArray(payload.accepted)
       ? payload.accepted
       : [];
 
     const mappedHistory: AccountHistoryItem[] = regData.map((item) => ({
-      id: item.id || item.employee_id || "",
+      id: item.id || item.employee_id,
       employeeId: item.employee_id || "EMP-000",
       name: item.full_name || "Karyawan",
       email: item.email || "",
-      department: UUID_DEPARTMENT_MAP[item.departement_id || ""] || "Information Technology",
-      position: UUID_POSITION_MAP[item.position_id || ""] || "Information Technology",
+      department: UUID_DEPARTMENT_MAP[item.departement_id] || "Information Technology",
+      position: UUID_POSITION_MAP[item.position_id] || "Information Technology",
       isActive: item.is_active !== false,
       createdAt: item.created_at,
     }));
@@ -472,7 +468,7 @@ function SmkiDashboardInner() {
       .map((item, idx: number) => {
         const rawPos = item.position_title || item.position || "Associate Officer";
         return {
-          id: String(item.application_id ?? item.id ?? idx),
+          id: String(item.id ?? idx),
           employeeCode:
             item.employee_id ||
             item.employee_code ||
@@ -526,14 +522,8 @@ function SmkiDashboardInner() {
         setCurrentUserFullName(userData.full_name.trim().split(" ")[0]);
       }
 
-      try {
-        if (subView === "dashboard") await fetchDashboardData();
-        setDashboardError(false);
-      } catch {
-        setDashboardError(true);
-      } finally {
-        setIsLoading(false);
-      }
+      if (subView === "dashboard") await fetchDashboardData();
+      setIsLoading(false);
     };
 
     checkAccess();
@@ -581,10 +571,7 @@ function SmkiDashboardInner() {
     setIsRefreshing(true);
     try {
       await fetchDashboardData();
-      setDashboardError(false);
       notify("Data karyawan baru dari HRMS berhasil diperbarui.");
-    } catch {
-      setDashboardError(true);
     } finally {
       setIsRefreshing(false);
     }
@@ -658,22 +645,32 @@ function SmkiDashboardInner() {
         : POSITION_UUID_MAP["Associate Officer"];
 
       const newAccountId = crypto.randomUUID();
+      const headers = await getAuthHeaders();
 
-      const { error } = await supabase.from("b2_register").insert({
-        id: newAccountId,
-        employee_id: selectedCandidate.employeeCode,
-        full_name: selectedCandidate.fullName.trim(),
-        email: trimmedEmail,
-        phone: selectedCandidate.phoneNumber.replace(/[^\d]/g, "") || selectedCandidate.phoneNumber,
-        departement_id: deptUuid,
-        position_id: posUuid,
-        employment_status: selectedCandidate.employmentStatus,
-        password: trimmedPass,
-        is_active: true,
+      const res = await fetch("/api/smki/dashboard", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          id: newAccountId,
+          employee_id: selectedCandidate.employeeCode,
+          full_name: selectedCandidate.fullName.trim(),
+          email: trimmedEmail,
+          phone: selectedCandidate.phoneNumber.replace(/[^\d]/g, "") || selectedCandidate.phoneNumber,
+          departement_id: deptUuid,
+          position_id: posUuid,
+          employment_status: selectedCandidate.employmentStatus,
+          password: trimmedPass,
+          is_active: true,
+        }),
       });
 
-      if (error) {
-        setFormErrors({ general: "Failed to create account in database: " + error.message });
+      const result = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setFormErrors({
+          general:
+            "Failed to create account in database: " + (result.error || `HTTP ${res.status}`),
+        });
         setIsSubmitting(false);
         return;
       }
@@ -874,8 +871,6 @@ function SmkiDashboardInner() {
                 <span><Text>Tarik Data Baru HRMS</Text></span>
               </button>
             </div>
-
-            {dashboardError && <p role="alert" className="text-red-700"><Text>Data belum dapat ditampilkan.</Text></p>}
 
             <div>
               <div className="flex items-center justify-between mb-2.5">
