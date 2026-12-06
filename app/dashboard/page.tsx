@@ -127,6 +127,12 @@ export default function SalesPerformance() {
     }
 
     async function fetchMacroSummary() {
+      const headers = new Headers();
+      if (!neonSession) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('Sesi login tidak ditemukan.');
+        headers.set('Authorization', `Bearer ${session.access_token}`);
+      }
       const macroUrls = [
         '/api/dashboard',
         '/api/v1/mid/sales-overview/macro',
@@ -141,6 +147,7 @@ export default function SalesPerformance() {
         for (const url of macroUrls) {
           const res = await fetch(url, {
             method: 'GET',
+            headers,
             cache: 'no-store',
             signal: controller.signal,
           });
@@ -180,6 +187,7 @@ export default function SalesPerformance() {
         for (const tUrl of trendUrls) {
           const tRes = await fetch(tUrl, {
             method: 'GET',
+            headers,
             cache: 'no-store',
             signal: controller.signal,
           });

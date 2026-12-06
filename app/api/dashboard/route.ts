@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readNeon } from '@/lib/neon';
+import { createClient } from '@supabase/supabase-js';
+import { checkReportAccess } from '@/lib/report-access';
+import { checkNeonMidSession, getNeonAuthPreview } from '@/lib/neon-auth';
 
 export const runtime = 'nodejs';
 
@@ -37,6 +40,24 @@ function toFiniteNumber(val: unknown, fallback = 0): number {
 
 export async function GET(request: NextRequest) {
   const headers = { 'Cache-Control': 'no-store, max-age=0' };
+  const token = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  let supabase: ReturnType<typeof createClient> | null = null;
+  try {
+    if (token) {
+      if (!url || !key) return NextResponse.json({ error: 'Konfigurasi belum tersedia.' }, { status: 503, headers });
+      supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+      const status = await checkReportAccess(supabase, token, 'MID');
+      if (status !== 200) return NextResponse.json({ error: 'Akses laporan MID ditolak.' }, { status, headers });
+    } else {
+      const auth = getNeonAuthPreview();
+      const status = auth ? await checkNeonMidSession(auth) : 401;
+      if (status !== 200) return NextResponse.json({ error: 'Akses laporan MID ditolak.' }, { status, headers });
+    }
+  } catch {
+    return NextResponse.json({ error: 'Pemeriksaan akses belum tersedia.' }, { status: 503, headers });
+  }
   const { searchParams } = new URL(request.url);
   const startPeriod = searchParams.get('start_period') ?? '2026-01';
   const endPeriod = searchParams.get('end_period') ?? '2026-12';
@@ -186,12 +207,28 @@ export async function GET(request: NextRequest) {
     }
 
     // 4. Ambil rata-rata skor KPI HRMS
-    const [avgKpiRow] = await readNeon((tx) => tx.$queryRaw<AvgKpiRow[]>`
-      SELECT coalesce(round(avg(overall_score)::numeric, 1), 0)::double precision AS avg_kpi_score
-      FROM public.d4_kpi_assessments
-    `);
-
-    const avgKpiScore = toFiniteNumber(avgKpiRow?.avg_kpi_score, 0);
+    let avgKpiScore: number | null = null;
+    try {
+      const [avgKpiRow] = await readNeon((tx) => tx.$queryRaw<AvgKpiRow[]>`
+        SELECT coalesce(round(avg(overall_score)::numeric, 1), 0)::double precision AS avg_kpi_score
+        FROM public.d4_kpi_assessments
+      `);
+      avgKpiScore = toFiniteNumber(avgKpiRow?.avg_kpi_score, 0);
+    } catch {
+      if (supabase) {
+        let sum = 0;
+        let count = 0;
+        for (let start = 0; ; start += 500) {
+          const result = await supabase.from('d4_kpi_assessments').select('overall_score').order('id').range(start, start + 499);
+          if (result.error || !result.data) { count = 0; break; }
+          for (const row of result.data as unknown as { overall_score: number | string | null }[]) {
+            if (row.overall_score != null && Number.isFinite(Number(row.overall_score))) { sum += Number(row.overall_score); count++; }
+          }
+          if (result.data.length < 500) break;
+        }
+        if (count) avgKpiScore = Number((sum / count).toFixed(1));
+      }
+    }
 
     return NextResponse.json(
       {
@@ -218,8 +255,8 @@ export async function GET(request: NextRequest) {
       },
       { status: 200, headers }
     );
-  } catch (err) {
-    console.error('Error GET /api/dashboard:', err);
+  } catch {
+    console.error('Gagal membaca data dashboard MID.');
     return NextResponse.json(
       {
         error: {
