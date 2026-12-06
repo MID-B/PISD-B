@@ -17,6 +17,17 @@ export function matchingEmployee(source, target) {
   return Boolean(source && target && source.id === target.id && ['employee_id', 'full_name', 'email'].every((field) => (source[field] ?? null) === (target[field] ?? null)));
 }
 
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
+  return value;
+}
+
+export function matchingTemplate(source, target) {
+  return Boolean(target && fields.filter((field) => field !== 'id' && field !== 'enrolled_at' && field !== 'updated_at')
+    .every((field) => JSON.stringify(canonical(source[field] ?? null)) === JSON.stringify(canonical(target[field] ?? null))));
+}
+
 async function readAll(client, table, columns, orderColumn) {
   const rows = [];
   for (let offset = 0; ; offset += 1000) {
@@ -43,14 +54,18 @@ export async function copyBiometrics() {
     await client.query('BEGIN');
     const [employeesResult, templatesResult] = await Promise.all([
       client.query('SELECT id,employee_id,full_name,email FROM public.d3_employee'),
-      client.query('SELECT id,auth_user_id FROM public.d3_face_biometric_templates'),
+      client.query('SELECT id,employee_id,auth_user_id,embedding_model,embedding_version,descriptors,enrollment_quality,enrolled_at,updated_at,sample_paths FROM public.d3_face_biometric_templates'),
     ]);
     const neonEmployees = new Map(employeesResult.rows.map((employee) => [employee.id, employee]));
-    const existingIds = new Set(templatesResult.rows.map((row) => row.id));
-    const existingAuth = new Set(templatesResult.rows.map((row) => row.auth_user_id));
+    const existingIds = new Map(templatesResult.rows.map((row) => [row.id, row]));
+    const existingAuth = new Map(templatesResult.rows.map((row) => [row.auth_user_id, row]));
     let added = 0, alreadyPresent = 0, unmatched = 0, conflict = 0;
     for (const row of templates) {
-      if (existingIds.has(row.id) || existingAuth.has(row.auth_user_id)) { alreadyPresent++; continue; }
+      const existing = existingAuth.get(row.auth_user_id) ?? existingIds.get(row.id);
+      if (existing) {
+        if (matchingTemplate(row, existing)) alreadyPresent++; else conflict++;
+        continue;
+      }
       if (!matchingEmployee(sourceEmployees.get(row.employee_id), neonEmployees.get(row.employee_id))) { unmatched++; continue; }
       const values = fields.map((field) => jsonFields.has(field) ? JSON.stringify(row[field]) : row[field]);
       const params = fields.map((field, i) => `$${i + 1}${jsonFields.has(field) ? '::jsonb' : ''}`);
