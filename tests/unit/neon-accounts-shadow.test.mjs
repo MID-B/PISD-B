@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 function load({ current = [], mirrored = [], status = 200, failure = false } = {}) {
   let neonReads = 0;
-  const client = { from: () => ({ select: () => ({ order: async () => ({ data: current, error: null }) }) }) };
+  const client = { from: () => { const query = { select: () => query, order: () => query, range: async (start, end) => ({ data: current.slice(start, end + 1), error: null }) }; return query; } };
   const imports = {
     '@supabase/supabase-js': { createClient: () => client },
     '@/lib/mid-data-source': { useNeonAccountsShadow: true, useNeonActivityEvents: false },
@@ -43,4 +43,12 @@ test('akun memakai sumber lama saat Neon berbeda, gagal, atau tanggal tidak vali
     assert.equal(response.headers.get('x-neon-account-rows'), '0');
     assert.deepEqual(await response.json(), [account]);
   }
+});
+
+test('semua halaman akun tetap ditampilkan ketika jumlah melebihi batas Supabase', async () => {
+  const rows = Array.from({ length: 1001 }, (_, index) => ({ ...account, id: String(index) }));
+  const route = load({ current: rows });
+  const response = await route.get(request());
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).length, 1001);
 });

@@ -42,9 +42,17 @@ export async function GET(request: Request) {
     const status = await checkReportAccess(client, token, 'SMKI');
     if (status !== 200) return new Response(null, { status, headers });
 
-    const current = await client.from('b2_register').select(columns).order('created_at', { ascending: false });
-    if (current.error) return new Response(null, { status: 503, headers });
-    const ids = JSON.stringify(current.data.map((row) => row.id));
+    const current: AccountRow[] = [];
+    const pageSize = 500;
+    for (let start = 0; ; start += pageSize) {
+      const result = await client.from('b2_register').select(columns)
+        .order('created_at', { ascending: false }).order('id', { ascending: false })
+        .range(start, start + pageSize - 1);
+      if (result.error || !result.data) return new Response(null, { status: 503, headers });
+      current.push(...result.data);
+      if (result.data.length < pageSize) break;
+    }
+    const ids = JSON.stringify(current.map((row) => row.id));
     const mirrored = await readNeon((tx) => tx.$queryRaw<AccountRow[]>`
         SELECT id, employee_id, full_name, email, phone, departement_id, position_id,
           employment_status::text, is_active, created_at::text
@@ -54,7 +62,7 @@ export async function GET(request: Request) {
     const byId = new Map(mirrored.map((row) => [row.id, row]));
     let neonRows = 0;
     // Match only rows visible under the caller's Supabase policies and prefer newer source values.
-    const rows = current.data.map((row) => {
+    const rows = current.map((row) => {
       const copy = byId.get(row.id);
       if (!copy || !Number.isFinite(Date.parse(copy.created_at)) || !Number.isFinite(Date.parse(row.created_at)) || accountValues(copy) !== accountValues(row)) return row;
       neonRows++;
