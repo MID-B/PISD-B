@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { useNeonActivityEvents } from '@/lib/mid-data-source';
+import { useNeonAccountsShadow, useNeonActivityEvents } from '@/lib/mid-data-source';
 import { readNeon } from '@/lib/neon';
 import { checkReportAccess } from '@/lib/report-access';
 
@@ -27,7 +27,7 @@ function accountValues(account: AccountRow) {
 }
 
 export async function GET(request: Request) {
-  if (!useNeonActivityEvents) return new Response(null, { status: 404, headers });
+  if (!useNeonActivityEvents && !useNeonAccountsShadow) return new Response(null, { status: 404, headers });
   const token = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!token) return new Response(null, { status: 401, headers });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     // Match only rows visible under the caller's Supabase policies and prefer newer source values.
     const rows = current.data.map((row) => {
       const copy = byId.get(row.id);
-      if (!copy || accountValues(copy) !== accountValues(row)) return row;
+      if (!copy || !Number.isFinite(Date.parse(copy.created_at)) || !Number.isFinite(Date.parse(row.created_at)) || accountValues(copy) !== accountValues(row)) return row;
       neonRows++;
       return copy;
     });

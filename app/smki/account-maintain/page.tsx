@@ -7,7 +7,7 @@ import SmkiSidebar from "@/components/smki-sidebar";
 import HistoryPagination from "@/components/history-pagination";
 import { supabase } from "@/lib/supabaseClient";
 import { IT_DEPARTMENT_ID } from "@/lib/activity";
-import { useNeonActivityEvents } from "@/lib/mid-data-source";
+import { useNeonAccountsShadow, useNeonActivityEvents } from "@/lib/mid-data-source";
 import { logoutWithActivity, trackActivity, trackActivityAndWait } from "@/query/activity";
 import AccountMaintainSkeleton from './skeleton';
 
@@ -300,7 +300,7 @@ function AccountMaintainInner() {
       )
       .order("created_at", { ascending: false });
     let data: Awaited<ReturnType<typeof accountsQuery>>["data"] = null;
-    if (useNeonActivityEvents) {
+    if (useNeonActivityEvents || useNeonAccountsShadow) {
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
         try {
