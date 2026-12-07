@@ -114,6 +114,177 @@ function truncateText(text: string, maxLength = 24): string {
   return `${clean.slice(0, maxLength).trimEnd()}…`;
 }
 
+function HamburgerIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="4" y1="6" x2="20" y2="6" />
+      <line x1="4" y1="12" x2="20" y2="12" />
+      <line x1="4" y1="18" x2="20" y2="18" />
+    </svg>
+  );
+}
+
+function SmkiPillLanguageSwitcher() {
+  const [activeLang, setActiveLang] = useState<"EN" | "ID">("EN");
+  const [wrapperEl, setWrapperEl] = useState<HTMLDivElement | null>(null);
+
+  const detectLangFromElement = (el: HTMLElement): "EN" | "ID" | null => {
+    const attrs = [
+      el.textContent || "",
+      el.getAttribute("aria-label") || "",
+      el.getAttribute("title") || "",
+      el.getAttribute("data-lang") || "",
+      el.getAttribute("data-locale") || "",
+      el.getAttribute("value") || "",
+    ]
+      .join(" ")
+      .trim()
+      .toUpperCase();
+
+    if (!attrs) return null;
+    if (
+      attrs === "ID" ||
+      attrs.includes("INDONESIA") ||
+      /\bID\b/.test(attrs) ||
+      /\bINDO\b/.test(attrs)
+    ) {
+      return "ID";
+    }
+    if (
+      attrs === "EN" ||
+      attrs.includes("ENGLISH") ||
+      /\bEN\b/.test(attrs)
+    ) {
+      return "EN";
+    }
+    return null;
+  };
+
+  const syncLanguageFromDom = () => {
+    if (!wrapperEl) return;
+
+    const interactiveEls = Array.from(
+      wrapperEl.querySelectorAll<HTMLElement>(
+        'button, [role="button"], [aria-pressed], [data-active]'
+      )
+    );
+
+    const activeCandidate = interactiveEls.find(
+      (el) =>
+        el.getAttribute("aria-pressed") === "true" ||
+        el.getAttribute("aria-current") === "true" ||
+        el.getAttribute("data-active") === "true" ||
+        el.className.includes("active")
+    );
+
+    if (activeCandidate) {
+      const detected = detectLangFromElement(activeCandidate);
+      if (detected) {
+        setActiveLang(detected);
+        return;
+      }
+    }
+
+    const text = (wrapperEl.textContent || "").trim().toUpperCase();
+    if (text === "ID" || text.includes("INDONESIA")) {
+      setActiveLang("ID");
+    } else if (text === "EN" || text.includes("ENGLISH")) {
+      setActiveLang("EN");
+    }
+  };
+
+  useEffect(() => {
+    syncLanguageFromDom();
+    if (!wrapperEl) return;
+
+    const observer = new MutationObserver(() => {
+      syncLanguageFromDom();
+    });
+
+    observer.observe(wrapperEl, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    return () => observer.disconnect();
+  }, [wrapperEl]);
+
+  const triggerLanguage = (target: "EN" | "ID") => {
+    setActiveLang(target);
+    if (!wrapperEl) return;
+
+    const candidates = Array.from(
+      wrapperEl.querySelectorAll<HTMLElement>('button, [role="button"], a, span, div')
+    );
+
+    const matched = candidates.find((el) => detectLangFromElement(el) === target);
+    if (matched) {
+      const clickable =
+        matched.closest<HTMLElement>('button, [role="button"], a') || matched;
+      clickable.click();
+      return;
+    }
+
+    const fallbackBtn = wrapperEl.querySelector<HTMLElement>('button, [role="button"]');
+    if (fallbackBtn) {
+      fallbackBtn.click();
+    }
+  };
+
+  return (
+    <div className="relative flex items-center">
+      <div
+        ref={setWrapperEl}
+        aria-hidden="true"
+        className="pointer-events-none fixed -left-[9999px] top-0 h-0 w-0 overflow-hidden opacity-0"
+      >
+        <LanguageSwitcher />
+      </div>
+
+      <div
+        role="group"
+        aria-label="Language switcher"
+        className="inline-flex h-[32px] items-center rounded-full border border-slate-200/90 bg-slate-100 p-0.5 text-[11px] font-bold tracking-wide select-none shadow-2xs"
+      >
+        <button
+          type="button"
+          onClick={() => triggerLanguage("EN")}
+          aria-pressed={activeLang === "EN"}
+          className={`flex h-full items-center justify-center rounded-full px-2.5 transition-all cursor-pointer ${
+            activeLang === "EN"
+              ? "!bg-white !text-slate-900 shadow-2xs"
+              : "!bg-transparent !text-slate-400 hover:!text-slate-600"
+          }`}
+        >
+          EN
+        </button>
+        <button
+          type="button"
+          onClick={() => triggerLanguage("ID")}
+          aria-pressed={activeLang === "ID"}
+          className={`flex h-full items-center justify-center rounded-full px-2.5 transition-all cursor-pointer ${
+            activeLang === "ID"
+              ? "!bg-white !text-slate-900 shadow-2xs"
+              : "!bg-transparent !text-slate-400 hover:!text-slate-600"
+          }`}
+        >
+          ID
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function EditIcon() {
   return (
     <svg
@@ -683,69 +854,86 @@ function AccountMaintainInner() {
 
       <section className="flex-1 min-w-0 h-screen bg-white flex flex-col overflow-hidden">
         {/* TOP HEADER */}
-        <header className="w-full min-h-[50px] px-3 sm:px-5 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between shrink-0 gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <header className="sticky top-0 z-30 flex min-h-[56px] w-full shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-slate-200 bg-white px-3 sm:px-6 py-2 text-slate-900 shadow-2xs box-border">
+          {/* Left: Hamburger + ANDIMA SMKI + Divider + Breadcrumbs */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setIsSidebarOpen((prev) => !prev)}
               aria-label={isSidebarOpen ? t("Tutup Sidebar") : t("Buka Sidebar")}
-              className="w-[32px] h-[32px] rounded-lg border-0 bg-[#3B6FF5] text-white flex items-center justify-center cursor-pointer shrink-0"
+              title={isSidebarOpen ? t("Tutup Sidebar") : t("Buka Sidebar")}
+              className="flex size-[36px] shrink-0 items-center justify-center rounded-[8px] !bg-[#1565d8] !text-white shadow-xs transition-colors hover:!bg-[#0f52b8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1565d8]/40 cursor-pointer"
             >
-              ☰
+              <HamburgerIcon />
             </button>
 
             <span
-              className="text-xs sm:text-[13px] font-extrabold text-slate-900 whitespace-nowrap truncate"
               style={{ fontFamily: FONT_HEADING }}
+              className="hidden md:inline font-bold text-slate-900 text-[15px] tracking-tight whitespace-nowrap"
             >
               ANDIMA SMKI
             </span>
 
-            <span className="hidden sm:inline text-slate-200 text-base font-light">|</span>
+            <span
+              className="hidden md:inline text-slate-300 font-light select-none text-sm mx-1"
+              aria-hidden="true"
+            >
+              |
+            </span>
 
+            {/* Mobile compact breadcrumb: current page only */}
+            <span className="sm:hidden truncate text-[13px] font-semibold text-[#1565d8]">
+              <Text>Account Maintains</Text>
+            </span>
+
+            {/* Desktop/Tablet full breadcrumb path */}
             <nav
               aria-label={t("Breadcrumb")}
-              className="hidden sm:flex items-center gap-1.5 text-xs whitespace-nowrap"
+              className="hidden sm:flex min-w-0 flex-wrap items-center text-[13px] font-medium leading-none"
             >
-              <span
-                className="font-semibold text-slate-700"
-                style={{ fontFamily: FONT_HEADING }}
-              >
+              <span className="truncate max-w-[160px] md:max-w-none text-slate-600">
                 SMKI
               </span>
-              <span className="text-slate-400 font-semibold">/</span>
-              <span
-                className="font-semibold text-slate-700"
-                style={{ fontFamily: FONT_HEADING }}
-              >
+              <span className="text-slate-400 mx-1.5 text-xs select-none">/</span>
+              <span className="truncate max-w-[160px] md:max-w-none text-slate-600">
+                IT
+              </span>
+              <span className="text-slate-400 mx-1.5 text-xs select-none">/</span>
+              <span className="truncate max-w-[160px] md:max-w-none font-semibold text-[#1565d8]">
                 <Text>Account Maintains</Text>
               </span>
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            <LanguageSwitcher />
+          {/* Right: Language Switcher + Divider + User Profile */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3.5">
+            <SmkiPillLanguageSwitcher />
+
+            <div className="hidden sm:block h-5 w-px bg-slate-200" aria-hidden="true" />
+
             <button
               type="button"
               onClick={() => router.push("/smki/dashboard?tab=profile")}
-              className="flex items-center gap-2 rounded-lg text-left"
+              className="flex items-center gap-2 sm:gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-[#1565d8] cursor-pointer"
+              aria-label="Buka profil pengguna"
             >
               <div
-                className="w-7 h-7 rounded-full bg-green-200 text-green-800 flex items-center justify-center text-xs font-extrabold shrink-0"
                 style={{ fontFamily: FONT_HEADING }}
+                className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[#1565d8] text-[13px] font-bold text-white shadow-xs"
               >
                 IT
               </div>
-              <div className="hidden sm:block">
-                <div
-                  className="text-[11px] font-bold text-slate-900 leading-tight truncate"
+              <div className="hidden sm:flex flex-col text-left leading-tight">
+                <span
                   style={{ fontFamily: FONT_HEADING }}
+                  className="max-w-[180px] truncate text-[13px] font-semibold text-slate-900 leading-tight"
+                  title={currentUserFullName}
                 >
                   {currentUserFullName}
-                </div>
-                <div className="hidden md:block text-[9px] text-slate-500">
+                </span>
+                <span className="text-[11px] font-normal text-slate-400">
                   <Text>Information Technology</Text>
-                </div>
+                </span>
               </div>
             </button>
           </div>
@@ -755,7 +943,7 @@ function AccountMaintainInner() {
         {successMessage && (
           <div
             role="status"
-            className="fixed right-3 sm:right-6 top-[62px] z-50 w-[calc(100vw-24px)] max-w-[380px] rounded-2xl border border-[#86efac] bg-[#ecfdf5] px-5 py-4 shadow-lg"
+            className="fixed right-3 sm:right-6 top-[68px] z-50 w-[calc(100vw-24px)] max-w-[380px] rounded-2xl border border-[#86efac] bg-[#ecfdf5] px-5 py-4 shadow-lg"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
