@@ -45,7 +45,12 @@ export async function GET(request: Request) {
         global: { headers: { Authorization: `Bearer ${token}` } },
       });
       const status = await checkReportAccess(client, token, 'SMKI');
-      if (status !== 200) return new Response(null, { status, headers });
+      if (status !== 200) {
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('[SMKI activity-history] Supabase access check rejected request:', status);
+        }
+        return new Response(null, { status, headers });
+      }
       // Tanpa ACTIVITY_READS, sesi Supabase tetap memakai visibilitas baris Supabase.
       // Dengan ACTIVITY_READS, akses sudah diperiksa di atas lalu semua data dibaca dari PostgreSQL.
       if (!useNeonActivityReads && (useNeonActivityEvents || useNeonActivityHybrid)) {
@@ -95,7 +100,10 @@ export async function GET(request: Request) {
       return { profiles, activities, logins };
     });
     return historyResponse(request, history, headers);
-  } catch {
+  } catch (error) {
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[SMKI activity-history] Failed to load history:', error);
+    }
     return Response.json({ error: 'Riwayat aktivitas belum bisa dimuat.' }, { status: 503, headers });
   }
 }
