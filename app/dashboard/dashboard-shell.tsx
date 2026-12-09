@@ -676,23 +676,23 @@ function SupabaseDashboardShell({
               href="/profile"
               aria-label={`Buka profil: ${profile.name}`}
               aria-live="polite"
-              className="flex items-center gap-2 sm:gap-2.5 rounded-lg no-underline focus-visible:outline-2 focus-visible:outline-[#1565d8]"
+              className="group flex items-center gap-2 sm:gap-2.5 rounded-lg px-2 py-1.5 no-underline focus-visible:outline-2 focus-visible:outline-[#1565d8]"
             >
               <div
                 aria-hidden="true"
                 title={`${displayName} (${roleLabel})`}
-                className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[#1565d8] text-[13px] font-bold text-white shadow-xs"
+                className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[#1565d8] text-[13px] font-bold text-white shadow-xs transition-colors group-hover:bg-[#0f52b8]"
               >
                 {initial}
               </div>
               <div className="hidden sm:flex flex-col text-left leading-tight">
                 <span
-                  className="max-w-[180px] truncate text-[13px] font-semibold text-slate-900 leading-tight"
+                  className="max-w-[180px] truncate text-[13px] font-semibold text-slate-900 leading-tight transition-colors group-hover:text-[#1565d8]"
                   title={profile.name}
                 >
                   {displayName}
                 </span>
-                <span className="text-[11px] font-normal text-slate-400">
+                <span className="text-[11px] font-normal text-slate-400 transition-colors group-hover:text-slate-600">
                   <Text dynamic>{roleLabel}</Text>
                 </span>
               </div>

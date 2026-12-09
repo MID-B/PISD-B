@@ -36,7 +36,9 @@ export function loadHumanModel(): Promise<HumanModel> {
       filter: { enabled: true, equalization: true },
       face: {
         enabled: true,
-        detector: { enabled: true, rotation: true, maxDetected: 1, minConfidence: 0.6 },
+        // Allow partially occluded faces (for example, hair near the forehead)
+        // to reach the existing frame-quality and identity checks below.
+        detector: { enabled: true, rotation: true, maxDetected: 1, minConfidence: 0.5 },
         mesh: { enabled: true },
         iris: { enabled: true },
         description: { enabled: false },

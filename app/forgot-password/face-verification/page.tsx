@@ -12,7 +12,9 @@ type ScanState = 'idle' | 'loading' | 'scanning' | 'submitting' | 'success' | 'f
 type ModalState = 'success' | 'failed' | null;
 
 const REQUIRED_CHALLENGES = 2;
-const REQUIRED_MATCH_FRAMES = 5;
+// The API accepts up to eight frames. More usable frames make the median
+// identity score less sensitive to one poor frame (hair movement, blink, etc.).
+const REQUIRED_MATCH_FRAMES = 8;
 const CHALLENGE_HOLD_DURATION_MS = 250;
 const BLINK_CONFIRMATION_FRAMES = 1;
 const degreesToRadians = (degrees: number) => degrees * (Math.PI / 180);
@@ -261,16 +263,17 @@ export default function FaceVerificationPage() {
     const centered = gestures.includes('facing center')
       || (Math.abs(yaw) <= CENTER_YAW_THRESHOLD && Math.abs(pitch) <= CENTER_PITCH_THRESHOLD);
 
+    // Like HRMS attendance, collect stable identity frames throughout the
+    // scan, including while liveness challenges are being completed. Only
+    // submit them after liveness passes, so reset authorization still requires
+    // both a face match and the existing live-person challenges.
+    if (centered && confidence >= 50 && isNumberArray(face.embedding) && !verificationStartedRef.current) {
+      verificationEmbeddingsRef.current = [...verificationEmbeddingsRef.current, face.embedding]
+        .slice(-REQUIRED_MATCH_FRAMES);
+    }
+
     if (!target) {
-      if (confidence < 60) {
-        setFaceStatus(lightingIsLow
-          ? 'Cahaya kurang memadai. Pindah ke tempat yang lebih terang.'
-          : 'Wajah terdeteksi. Pastikan fokus dan pencahayaan cukup, lalu hadap lurus.');
-        return;
-      }
       if (centered && !verificationStartedRef.current) {
-        verificationEmbeddingsRef.current = [...verificationEmbeddingsRef.current, face.embedding]
-          .slice(-REQUIRED_MATCH_FRAMES);
         setFaceStatus(`Wajah stabil. Memeriksa kecocokan (${verificationEmbeddingsRef.current.length}/${REQUIRED_MATCH_FRAMES})…`);
         if (verificationEmbeddingsRef.current.length >= REQUIRED_MATCH_FRAMES) {
           verificationStartedRef.current = true;
