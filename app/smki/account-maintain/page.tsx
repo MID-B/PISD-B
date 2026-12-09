@@ -632,6 +632,42 @@ function AccountMaintainInner() {
     setDeleteConfirmEmployee(emp);
   };
 
+  const syncAccountToAiven = async (id: string) => {
+    if (!useNeonActivityEvents) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    const response = session
+      ? await fetch("/api/smki/accounts/sync", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ id }),
+        }).catch(() => null)
+      : null;
+    if (!response?.ok) {
+      alert(getUiText("Data tersimpan di Supabase, tetapi belum tersalin ke database Aiven."));
+    }
+  };
+
+  const deleteAccountWithAiven = async (id: string) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return { data: null, error: { code: "", message: "Sesi login tidak ditemukan." } };
+    try {
+      const response = await fetch("/api/smki/accounts/sync", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (response.ok) return { data: [{ id }], error: null };
+      if (response.status === 403) return { data: null, error: { code: "42501", message: "" } };
+      const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+      return {
+        data: null,
+        error: { code: body?.code ?? "", message: body?.message ?? `HTTP ${response.status}` },
+      };
+    } catch {
+      return { data: null, error: { code: "", message: "Server tidak dapat dihubungi." } };
+    }
+  };
+
   const handleConfirmToggleStatus = async () => {
     if (!statusConfirmEmployee) return;
     const targetId = statusConfirmEmployee.id;
@@ -658,6 +694,7 @@ function AccountMaintainInner() {
         );
         return;
       }
+      await syncAccountToAiven(targetId);
 
       trackActivity(
         willBeActive ? "Activate" : "Deactivate",
@@ -687,11 +724,13 @@ function AccountMaintainInner() {
     const targetId = deleteConfirmEmployee.id;
 
     try {
-      const { data, error } = await supabase
-        .from("b2_register")
-        .delete()
-        .eq("id", targetId)
-        .select("id");
+      const { data, error } = useNeonActivityEvents
+        ? await deleteAccountWithAiven(targetId)
+        : await supabase
+            .from("b2_register")
+            .delete()
+            .eq("id", targetId)
+            .select("id");
 
       if (error) {
         if (error.code === "23503" || error.code === "23001") {
@@ -813,6 +852,7 @@ function AccountMaintainInner() {
         });
         return;
       }
+      await syncAccountToAiven(editingEmployee.id);
 
       trackActivity(
         "Update",

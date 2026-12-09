@@ -1,5 +1,6 @@
 ﻿import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { useNeonActivityReads } from '@/lib/mid-data-source';
 import { readNeon } from '@/lib/neon';
 import { checkReportAccess } from '@/lib/report-access';
 
@@ -35,6 +36,19 @@ export async function GET(request: Request) {
     });
     const status = await checkReportAccess(client, token, 'SMKI');
     if (status !== 200) return new Response(null, { status, headers: NO_STORE });
+    if (useNeonActivityReads) {
+      const data = await readNeon(async (tx) => ({
+        registered: await tx.$queryRaw<Row[]>`
+          SELECT id, employee_id, full_name, email, departement_id, position_id, is_active, created_at::text
+          FROM public.b2_register ORDER BY created_at DESC NULLS LAST
+        `,
+        accepted: await tx.$queryRaw<Row[]>`
+          SELECT application_id, full_name, email, phone_number, position_title, employment_type::text, employment_type_label
+          FROM public.d2_accepted_employees
+        `,
+      }));
+      return NextResponse.json(data, { headers: NO_STORE });
+    }
     const [registered, accepted] = await Promise.all([
       client.from('b2_register').select(registeredFields).order('created_at', { ascending: false }),
       client.from('d2_accepted_employees').select(candidateFields),

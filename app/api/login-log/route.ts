@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { logNeonLogin } from '@/lib/neon-login-log';
 import { useNeonLoginHistory } from '@/lib/mid-data-source';
+import { resolveRegister } from '@/lib/resolve-register';
 
 export async function POST(request: Request) {
   const headers = { 'Cache-Control': 'private, no-store' };
@@ -13,8 +14,7 @@ export async function POST(request: Request) {
     const admin = getSupabaseAdmin();
     const { data: { user }, error } = await admin.auth.getUser(token);
     if (error || !user) return new Response(null, { status: 401, headers });
-    const { data: profile, error: profileError } = await admin.from('b2_register')
-      .select('id, is_active').eq('id', user.id).maybeSingle();
+    const { data: profile, error: profileError } = await resolveRegister(admin, user.id);
     if (profileError) return new Response(null, { status: 503, headers });
     if (!profile || profile.is_active === false) return new Response(null, { status: 403, headers });
     const id = await logNeonLogin(profile.id);

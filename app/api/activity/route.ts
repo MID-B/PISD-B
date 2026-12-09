@@ -52,8 +52,8 @@ export async function POST(request: Request) {
     if (process.env.NEXT_PUBLIC_NEON_ACTIVITY_READS === '1' || process.env.NEXT_PUBLIC_NEON_ACTIVITY_EVENTS === '1') {
       const { getNeonDatabase } = await import('@/lib/neon');
       await getNeonDatabase().$executeRaw`
-        INSERT INTO public.b1_activity (user_id, register_id, action, description, ip_address, user_agent)
-        VALUES (${user.id}::uuid, (
+        INSERT INTO public.b1_activity (id, created_at, user_id, register_id, action, description, ip_address, user_agent)
+        VALUES (gen_random_uuid(), now(), ${user.id}::uuid, (
           SELECT id FROM public.b2_register
           WHERE auth_user_id = ${user.id}::uuid OR (auth_user_id IS NULL AND id = ${user.id}::uuid)
           ORDER BY auth_user_id NULLS LAST LIMIT 1

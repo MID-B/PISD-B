@@ -8,6 +8,7 @@ import LogActivity from "@/app/smki/log-activity";
 import SmkiSidebar from "@/components/smki-sidebar";
 import { supabase } from "@/lib/supabaseClient";
 import { IT_DEPARTMENT_ID } from "@/lib/activity";
+import { useNeonActivityEvents } from "@/lib/mid-data-source";
 import { logoutWithActivity, trackActivity, trackActivityAndWait } from "@/query/activity";
 import SmkiDashboardSkeleton from './skeleton';
 
@@ -671,6 +672,20 @@ function SmkiDashboardInner() {
         setFormErrors({ general: "Failed to create account in database: " + error.message });
         setIsSubmitting(false);
         return;
+      }
+
+      if (useNeonActivityEvents) {
+        const { data: { session } } = await supabase.auth.getSession();
+        const synced = session
+          ? await fetch("/api/smki/accounts/sync", {
+              method: "POST",
+              headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ id: newAccountId }),
+            }).then((response) => response.ok).catch(() => false)
+          : false;
+        if (!synced) {
+          alert(getUiText("Data tersimpan di Supabase, tetapi belum tersalin ke database Aiven."));
+        }
       }
 
       await trackActivity(

@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { gzipSync } from 'node:zlib';
 
-test('hybrid history combines both sources, removes duplicates and limits Neon rows to visible accounts', async () => {
+for (const fullRead of [false, true]) test(`history limits PostgreSQL rows to visible accounts (full read: ${fullRead})`, async () => {
   const activity = (id, register_id, description) => ({ id, register_id, user_id: register_id, description, ip_address: null, user_agent: null, created_at: '2026-12-01T00:00:00Z' });
   const tables = {
     b2_register: [{ id: 'visible' }],
@@ -17,7 +17,7 @@ test('hybrid history combines both sources, removes duplicates and limits Neon r
   const neonLogin = [{ id: 'login-both', register_id: 'visible' }, { id: 'login-neon', register_id: 'visible' }, { id: 'login-hidden', register_id: 'hidden' }];
   const imports = {
     'node:zlib': { gzipSync }, '@supabase/supabase-js': { createClient: () => client },
-    '@/lib/mid-data-source': { useNeonActivityHybrid: true, useNeonActivityEvents: false, useNeonActivityReads: false, useNeonLoginHistory: false },
+    '@/lib/mid-data-source': { useNeonActivityHybrid: !fullRead, useNeonActivityEvents: false, useNeonActivityReads: fullRead, useNeonLoginHistory: fullRead },
     '@/lib/report-access': { checkReportAccess: async () => 200 },
     '@/lib/neon-auth': { getNeonAuthPreview: () => null },
     '@/lib/neon': { readNeon: async (fn) => fn({ $queryRaw: async (strings) => strings.join('').includes('b1_activity') ? neonActivity : neonLogin }) },
@@ -28,6 +28,13 @@ test('hybrid history combines both sources, removes duplicates and limits Neon r
   const response = await exports.GET(new Request('http://localhost/api/smki/activity-history', { headers: { authorization: 'Bearer token' } }));
   assert.equal(response.status, 200);
   const data = await response.json();
+  if (fullRead) {
+    // Akses SMKI sudah diperiksa; semua riwayat dibaca dari PostgreSQL saja.
+    assert.deepEqual(data.activities.map((row) => row.id).sort(), ['both', 'hidden', 'neon']);
+    assert.equal(data.activities.find((row) => row.id === 'both').description, 'Neon');
+    assert.deepEqual(data.logins.map((row) => row.id).sort(), ['login-both', 'login-hidden', 'login-neon']);
+    return;
+  }
   assert.deepEqual(data.activities.map((row) => row.id).sort(), ['both', 'legacy', 'neon']);
   assert.equal(data.activities.find((row) => row.id === 'both').description, 'Supabase');
   assert.deepEqual(data.logins.map((row) => row.id).sort(), ['login-both', 'login-legacy', 'login-neon']);

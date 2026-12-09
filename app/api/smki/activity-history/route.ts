@@ -46,7 +46,9 @@ export async function GET(request: Request) {
       });
       const status = await checkReportAccess(client, token, 'SMKI');
       if (status !== 200) return new Response(null, { status, headers });
-      if ((useNeonActivityEvents || useNeonActivityHybrid) && !useNeonActivityReads) {
+      // Tanpa ACTIVITY_READS, sesi Supabase tetap memakai visibilitas baris Supabase.
+      // Dengan ACTIVITY_READS, akses sudah diperiksa di atas lalu semua data dibaca dari PostgreSQL.
+      if (!useNeonActivityReads && (useNeonActivityEvents || useNeonActivityHybrid)) {
         const [profiles, legacyLogins, legacyActivities, neonActivities, neonLogins] = await Promise.all([
           readAll((start, end) => client.from('b2_register')
             .select('id, full_name, email, is_active, departement_id, position:d3_positions!position_id(title), department:d3_departments!departement_id(name)')

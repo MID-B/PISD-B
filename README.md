@@ -58,6 +58,19 @@ node --test tests/unit/*.test.mjs
 
 ## Database dan arsitektur
 
+### Persiapan koneksi Aiven PostgreSQL
+
+Jalur PostgreSQL standar tersedia untuk pengujian dengan `POSTGRES_ADAPTER=pg`.
+Isi `NEON_DATABASE_URL` dengan URL PostgreSQL Aiven dan `POSTGRES_CA_CERT` dengan
+sertifikat CA dari project Aiven, lengkap dengan baris BEGIN dan END. Sertifikat
+dapat ditulis sebagai satu baris dengan `\n` di antara baris-barisnya. Kedua
+variabel dibaca di server; jangan menambahkan awalan `NEXT_PUBLIC_`. Koneksi
+memverifikasi sertifikat dan nama host. Konfigurasi ini tidak memindahkan data,
+tidak mengubah sumber autentikasi Supabase, dan tidak otomatis mengalihkan seluruh
+fitur aplikasi. Tabel, view, hak akses dan data Aiven harus diverifikasi sebelum
+fitur pembacaan diaktifkan. Perubahan variabel environment memerlukan restart
+server lokal atau deployment baru pada Vercel.
+
 | Komponen | Penggunaan |
 | --- | --- |
 | Supabase Auth | Login, sesi, dan validasi akses utama. |

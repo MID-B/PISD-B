@@ -42,6 +42,7 @@ async function attempt(result, { throws = false } = {}) {
   };
   const context = {
     deleteConfirmEmployee: target,
+    useNeonActivityEvents: false,
     getUiText: message => message,
     supabase: { from(table) { assert.equal(table, 'b2_register'); return query; } },
     alert: (message) => state.alerts.push(message),

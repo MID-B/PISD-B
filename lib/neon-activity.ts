@@ -39,8 +39,8 @@ async function recordActivity(action: keyof typeof descriptions | 'Open' | 'Upda
       if (action === 'Login') {
         await db.$executeRaw`
           INSERT INTO public.b3_log_login
-            (register_id, nama, email, position, departement, tanggal_login, waktu_login, last_seen_at)
-          VALUES (${profile.id}::uuid, ${profile.name}, ${profile.email}, ${profile.position}, ${profile.department},
+            (id, created_at, register_id, nama, email, position, departement, tanggal_login, waktu_login, last_seen_at)
+          VALUES (gen_random_uuid(), now(), ${profile.id}::uuid, ${profile.name}, ${profile.email}, ${profile.position}, ${profile.department},
             (now() AT TIME ZONE 'Asia/Jakarta')::date, (now() AT TIME ZONE 'Asia/Jakarta')::time, now())
           ON CONFLICT (register_id, tanggal_login) DO UPDATE
           SET nama = excluded.nama, email = excluded.email, position = excluded.position,
@@ -61,8 +61,8 @@ async function recordActivity(action: keyof typeof descriptions | 'Open' | 'Upda
         `;
       }
       await db.$executeRaw`
-        INSERT INTO public.b1_activity (user_id, register_id, action, description, ip_address, user_agent)
-        VALUES (${profile.activityUserId}::uuid, ${profile.id}::uuid, ${action},
+        INSERT INTO public.b1_activity (id, created_at, user_id, register_id, action, description, ip_address, user_agent)
+        VALUES (gen_random_uuid(), now(), ${profile.activityUserId}::uuid, ${profile.id}::uuid, ${action},
           ${description}, ${getClientIp(headers)}::inet, ${headers.get('user-agent')?.slice(0, 512) ?? null})
       `;
     });

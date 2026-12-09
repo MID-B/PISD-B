@@ -54,6 +54,7 @@ test('SMKI dashboard serves current permitted rows and excludes Neon-only record
   const route = load('app/api/smki/dashboard/route.ts', {
     'next/server': next, '@supabase/supabase-js': { createClient: () => client },
     '@/lib/report-access': { checkReportAccess: async () => 200 },
+    '@/lib/mid-data-source': { useNeonActivityReads: false },
     '@/lib/neon': { readNeon: async (fn) => fn({ $queryRaw: async (sql) => sql.join('').includes('b2_register') ? [{ id: 'current', full_name: 'Old' }, { id: 'hidden', full_name: 'Hidden' }] : [{ application_id: 'permitted', full_name: 'Candidate' }, { application_id: 'hidden', full_name: 'Hidden' }] }) },
   }, env);
   assert.equal((await route.GET(new Request('http://localhost/api/smki/dashboard'))).status, 401);
@@ -72,6 +73,7 @@ test('SMKI dashboard keeps Supabase data when Neon denies access', async () => {
   const route = load('app/api/smki/dashboard/route.ts', {
     'next/server': next, '@supabase/supabase-js': { createClient: () => client },
     '@/lib/report-access': { checkReportAccess: async () => 200 },
+    '@/lib/mid-data-source': { useNeonActivityReads: false },
     '@/lib/neon': { readNeon: async () => { throw Error('permission denied'); } },
   }, env);
   const response = await route.GET(new Request('http://localhost/api/smki/dashboard', { headers: { authorization: 'Bearer x' } }));
@@ -79,4 +81,24 @@ test('SMKI dashboard keeps Supabase data when Neon denies access', async () => {
   const result = await response.json();
   assert.deepEqual(result.registered, registered);
   assert.deepEqual(result.accepted, accepted);
+});
+
+test('SMKI dashboard reads only PostgreSQL rows after access is allowed when full reads are enabled', async () => {
+  let supabaseReads = 0;
+  const client = { from() { supabaseReads++; throw Error('Supabase rows must not be read'); } };
+  const registered = [{ id: 'aiven', full_name: 'Aiven User' }];
+  const accepted = [{ application_id: 'aiven-candidate', full_name: 'Candidate' }];
+  let access = 403;
+  const route = load('app/api/smki/dashboard/route.ts', {
+    'next/server': next, '@supabase/supabase-js': { createClient: () => client },
+    '@/lib/report-access': { checkReportAccess: async () => access },
+    '@/lib/mid-data-source': { useNeonActivityReads: true },
+    '@/lib/neon': { readNeon: async (fn) => fn({ $queryRaw: async (sql) => sql.join('').includes('b2_register') ? registered : accepted }) },
+  }, env);
+  assert.equal((await route.GET(new Request('http://localhost/api/smki/dashboard', { headers: { authorization: 'Bearer x' } }))).status, 403);
+  access = 200;
+  const response = await route.GET(new Request('http://localhost/api/smki/dashboard', { headers: { authorization: 'Bearer x' } }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { registered, accepted });
+  assert.equal(supabaseReads, 0);
 });

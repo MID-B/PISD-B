@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { useNeonLoginHistory } from '@/lib/mid-data-source';
+import { resolveRegister } from '@/lib/resolve-register';
 
 export const runtime = 'nodejs';
 
@@ -22,8 +23,7 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
     }
     if (useNeonLoginHistory) {
-      const { data: profile, error } = await admin.from('b2_register')
-        .select('id, is_active').eq('id', user.id).maybeSingle();
+      const { data: profile, error } = await resolveRegister(admin, user.id);
       if (error) return Response.json({ error: 'Gagal membaca status akun.' }, { status: 503 });
       if (!profile || profile.is_active === false) return Response.json({ success: true, logged: false });
       const { heartbeatNeonLogin } = await import('@/lib/neon-login-log');

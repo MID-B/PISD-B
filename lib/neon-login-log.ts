@@ -4,8 +4,8 @@ import { getNeonDatabase } from '@/lib/neon';
 export async function logNeonLogin(registerId: string) {
   const [row] = await getNeonDatabase().$queryRaw<{ id: string }[]>`
     INSERT INTO public.b3_log_login
-      (register_id, nama, email, position, departement, tanggal_login, waktu_login, last_seen_at)
-    SELECT r.id, r.full_name, r.email, p.title, d.name,
+      (id, created_at, register_id, nama, email, position, departement, tanggal_login, waktu_login, last_seen_at)
+    SELECT gen_random_uuid(), now(), r.id, r.full_name, r.email, p.title, d.name,
       (now() AT TIME ZONE 'Asia/Jakarta')::date,
       (now() AT TIME ZONE 'Asia/Jakarta')::time, now()
     FROM public.b2_register r

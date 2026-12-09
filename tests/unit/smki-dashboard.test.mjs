@@ -56,6 +56,7 @@ for (const tab of [null, 'log-activity', 'log-login', 'profile']) {
       '@/components/smki-sidebar': { default: ({ activeMenu }) => React.createElement('nav', { 'data-menu': activeMenu }) },
       '@/lib/supabaseClient': { supabase: {} },
       '@/lib/activity': { IT_DEPARTMENT_ID: 'test-it' },
+      '@/lib/mid-data-source': { useNeonActivityEvents: false },
       '@/query/activity': {},
       './skeleton': { default: () => React.createElement('div', null, 'LOADING_CONTENT') },
     };

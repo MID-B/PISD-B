@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { useNeonActivityEvents } from '@/lib/mid-data-source';
+import { useNeonActivityEvents, useNeonActivityReads } from '@/lib/mid-data-source';
 import { readNeon } from '@/lib/neon';
 import { checkReportAccess } from '@/lib/report-access';
 
@@ -41,6 +41,16 @@ export async function GET(request: Request) {
     });
     const status = await checkReportAccess(client, token, 'SMKI');
     if (status !== 200) return new Response(null, { status, headers });
+
+    if (useNeonActivityReads) {
+      const rows = await readNeon((tx) => tx.$queryRaw<AccountRow[]>`
+          SELECT id, employee_id, full_name, email, phone, departement_id, position_id,
+            employment_status::text, is_active, created_at::text
+          FROM public.b2_register
+          ORDER BY created_at DESC NULLS LAST
+        `);
+      return Response.json(rows, { headers: { ...headers, 'X-Neon-Account-Rows': String(rows.length) } });
+    }
 
     const current = await client.from('b2_register').select(columns).order('created_at', { ascending: false });
     if (current.error) return new Response(null, { status: 503, headers });
