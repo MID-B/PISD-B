@@ -199,7 +199,7 @@ export async function POST(request: Request) {
         `;
         register = rows[0];
       } catch (registerError) {
-        console.error('Password reuse check failed.', { code: registerError.code });
+        console.error('Password reuse check failed.', { error: registerError instanceof Error ? registerError.name : 'unknown' });
         return responseError('Password could not be checked. Please try again.', 500, 'PASSWORD_CHECK_FAILED');
       }
       if (!register || (register.auth_user_id && register.auth_user_id !== authUser.id)) {
@@ -233,7 +233,7 @@ export async function POST(request: Request) {
         `;
         template = rows[0];
       } catch (templateError) {
-        console.error('Password reset template lookup failed.', { code: templateError.code });
+        console.error('Password reset template lookup failed.', { error: templateError instanceof Error ? templateError.name : 'unknown' });
         return responseError('Face template could not be checked. Please try again.', 500, 'TEMPLATE_LOOKUP_FAILED');
       }
       if (!template || template.auth_user_id !== authUser.id) {
@@ -283,7 +283,7 @@ export async function POST(request: Request) {
       `;
       register = rows[0];
     } catch (registerLookupError) {
-      console.error('Password reset B2 lookup failed.', { code: registerLookupError.code });
+      console.error('Password reset B2 lookup failed.', { error: registerLookupError instanceof Error ? registerLookupError.name : 'unknown' });
       return responseError('Account profile could not be checked. Please try again.', 500, 'REGISTER_LOOKUP_FAILED');
     }
     if (!register || (register.auth_user_id && register.auth_user_id !== authUser.id)) {
@@ -306,7 +306,7 @@ export async function POST(request: Request) {
       `;
       updatedRegister = rows[0];
     } catch (updateError) {
-      console.error('Password reset B2 update failed.', { code: updateError?.code });
+      console.error('Password reset B2 update failed.', { error: updateError instanceof Error ? updateError.name : 'unknown' });
       return responseError('Password could not be updated. Please try again.', 500, 'PASSWORD_UPDATE_FAILED');
     }
     if (!updatedRegister) return responseError('Password could not be updated. Please try again.', 500, 'PASSWORD_UPDATE_FAILED');
