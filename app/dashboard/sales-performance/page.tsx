@@ -68,16 +68,16 @@ export default function SalesPerformance() {
         <div aria-label="Sales Performance overview" className="mid-sales-overview space-y-3">
         <section aria-label="Ringkasan Sales Performance" className="mid-summary-cards grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className={`${summaryCardClass} bg-emerald-50 border-emerald-200/60`}>
-            <p className="text-sm font-bold text-emerald-700"><Text>Total Profit</Text></p>
-            <p className="my-1 text-[28px] font-medium leading-tight tabular-nums text-emerald-900">{profitValue(summary.profit)}</p>
+            <p className="font-[family-name:var(--font-poppins)] text-sm font-semibold text-emerald-700"><Text>Total Profit</Text></p>
+            <p className="my-1 font-[family-name:var(--font-poppins)] text-[28px] font-bold leading-tight tabular-nums text-emerald-900">{profitValue(summary.profit)}</p>
           </div>
           <div className={`${summaryCardClass} bg-amber-50 border-amber-200/60`}>
-            <p className="text-sm font-bold text-amber-700"><Text>Total Outstanding</Text></p>
-            <p className="my-1 text-[28px] font-medium leading-tight tabular-nums text-amber-900">{outstandingValue(summary.outstanding)}</p>
+            <p className="font-[family-name:var(--font-poppins)] text-sm font-semibold text-amber-700"><Text>Total Outstanding</Text></p>
+            <p className="my-1 font-[family-name:var(--font-poppins)] text-[28px] font-bold leading-tight tabular-nums text-amber-900">{outstandingValue(summary.outstanding)}</p>
           </div>
           <div className={`${summaryCardClass} bg-rose-50 border-rose-200/60`}>
-            <p className="text-sm font-bold text-rose-700"><Text>Overdue / CCR</Text></p>
-            <p className="my-1 text-[28px] font-medium leading-tight tabular-nums text-rose-900">{outstandingValue(summary.overdue)}</p>
+            <p className="font-[family-name:var(--font-poppins)] text-sm font-semibold text-rose-700"><Text>Overdue / CCR</Text></p>
+            <p className="my-1 font-[family-name:var(--font-poppins)] text-[28px] font-bold leading-tight tabular-nums text-rose-900">{outstandingValue(summary.overdue)}</p>
           </div>
         </section>
 

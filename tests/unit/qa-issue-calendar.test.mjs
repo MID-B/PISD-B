@@ -48,6 +48,32 @@ test('Katalon can open the DOM calendar, navigate months, select leap day and cl
   assert.deepEqual(changes, ['2028-02-29', '']);
 });
 
+test('calendar stays open when the browser window loses focus, and closes when focus moves outside', () => {
+  const { render } = calendarHarness();
+  find(render(), node => node.props.id === 'qa-date').props.onClick();
+  const root = () => render();
+  const inside = {};
+  const currentTarget = { contains: node => node === inside };
+  root().props.onBlur({ relatedTarget: null, currentTarget });
+  assert.ok(find(render(), node => node.props.role === 'dialog'), 'window blur (Katalon) must not close the calendar');
+  root().props.onBlur({ relatedTarget: inside, currentTarget });
+  assert.ok(find(render(), node => node.props.role === 'dialog'));
+  root().props.onBlur({ relatedTarget: {}, currentTarget });
+  assert.equal(find(render(), node => node.props.role === 'dialog'), null);
+});
+
+test('month list uses stable ids and selects a month without a native select', () => {
+  const { render } = calendarHarness();
+  find(render(), node => node.props.id === 'qa-date').props.onClick();
+  assert.equal(find(render(), node => node.type === 'select'), null);
+  find(render(), node => node.props.id === 'qa-date-month').props.onClick();
+  assert.ok(find(render(), node => node.props.id === 'qa-date-month-list'));
+  find(render(), node => node.props.id === 'qa-date-month-7').props.onClick();
+  const tree = render();
+  assert.equal(find(tree, node => node.props.id === 'qa-date-month-list'), null);
+  assert.ok(find(tree, node => node.props['data-date'] === '2028-07-31'));
+});
+
 test('role remains Director during a new page profile request even when auth metadata has no position', async () => {
   const source = readFileSync(new URL('../../app/dashboard/dashboard-shell.tsx', import.meta.url), 'utf8');
   const ast = ts.createSourceFile('shell.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

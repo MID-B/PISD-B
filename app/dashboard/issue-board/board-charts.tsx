@@ -58,7 +58,8 @@ export function AgingChart({ segments }: { segments: Segment[] }) {
           labelStyle={{ color: '#334155', fontWeight: 600, marginBottom: 4 }}
           wrapperStyle={{ zIndex: 10 }}
         />
-        <Bar dataKey="count" name={t('Total Issues')} maxBarSize={64} radius={[3, 3, 0, 0]} activeBar={{ stroke: '#334155', strokeWidth: 1 }}>
+        {/* No animation: the page refreshes "today" every minute and on focus, and Recharts hides labels while a bar animation replays. */}
+        <Bar dataKey="count" name={t('Total Issues')} maxBarSize={64} radius={[3, 3, 0, 0]} activeBar={{ stroke: '#334155', strokeWidth: 1 }} isAnimationActive={false}>
           {data.map(segment => <Cell key={segment.label} fill={segment.color} />)}
           <LabelList dataKey="count" position="top" offset={6} fontSize={14} fontWeight={600} fill="#334155" />
         </Bar>
