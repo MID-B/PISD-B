@@ -219,9 +219,13 @@ export default function FaceVerificationPage() {
       const [left, top, width, height] = box;
       const centerX = left + width / 2;
       const centerY = top + height / 2;
+      // Portrait phone cameras frame the face wider relative to the source
+      // image than the landscape laptop preview. Keep the laptop limit intact,
+      // while allowing a closer, still usable face crop on mobile.
+      const maxFaceWidth = video && video.videoHeight > video.videoWidth ? 0.74 : 0.62;
       let positioningHint = '';
       if (width < 0.17) positioningHint = 'Dekatkan wajah sedikit ke kamera.';
-      else if (width > 0.62) positioningHint = 'Menjauh sedikit dari kamera.';
+      else if (width > maxFaceWidth) positioningHint = 'Menjauh sedikit dari kamera.';
       else if (!cameraPositionReadyRef.current && (centerX < 0.37 || centerX > 0.63 || centerY < 0.28 || centerY > 0.72)) {
         positioningHint = 'Posisikan wajah tepat di tengah.';
       }
