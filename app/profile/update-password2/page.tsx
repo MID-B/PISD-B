@@ -1,6 +1,6 @@
 'use client';
 
-import { Text, LanguageInput } from '@/components/language';
+import { Text, LanguageInput, useLanguage } from '@/components/language';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -9,14 +9,53 @@ const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 15;
 const PASSWORD_STRONG_REGEX = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]).+$/;
 
+function formatCooldownMessage(remainingMs: number, language: string) {
+  const minuteMs = 60 * 1000;
+  const remaining = Math.max(minuteMs, remainingMs);
+  const totalMinutes = Math.ceil(remaining / minuteMs);
+  const useDays = totalMinutes >= 24 * 60;
+
+  if (language === 'id') {
+    if (useDays) {
+      const days = Math.ceil(totalMinutes / (24 * 60));
+      return `Maaf, Anda telah mencapai batas perubahan kata sandi. Anda dapat mengubah kata sandi dalam waktu ${days} hari lagi.`;
+    }
+    if (totalMinutes >= 60) {
+      const hours = Math.floor(totalMinutes / 60);
+      const minutes = totalMinutes % 60;
+      const timeLeft = minutes ? `${hours} jam ${minutes} menit` : `${hours} jam`;
+      return `Maaf, Anda telah mencapai batas perubahan kata sandi. Anda dapat mengubah kata sandi dalam waktu ${timeLeft} lagi.`;
+    }
+    return `Maaf, Anda telah mencapai batas perubahan kata sandi. Anda dapat mengubah kata sandi dalam waktu ${totalMinutes} menit lagi.`;
+  }
+
+  if (useDays) {
+    const days = Math.ceil(totalMinutes / (24 * 60));
+    const unit = days === 1 ? 'day' : 'days';
+    return `Sorry, you have reached the password change limit. You can change your password again in ${days} ${unit}.`;
+  }
+  if (totalMinutes >= 60) {
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    const hourUnit = hours === 1 ? 'hour' : 'hours';
+    const minuteUnit = minutes === 1 ? 'minute' : 'minutes';
+    const timeLeft = minutes ? `${hours} ${hourUnit} ${minutes} ${minuteUnit}` : `${hours} ${hourUnit}`;
+    return `Sorry, you have reached the password change limit. You can change your password again in ${timeLeft}.`;
+  }
+  const unit = totalMinutes === 1 ? 'minute' : 'minutes';
+  return `Sorry, you have reached the password change limit. You can change your password again in ${totalMinutes} ${unit}.`;
+}
+
 export default function UpdatePassword2Page() {
   const router = useRouter();
+  const language = useLanguage();
   const [greeting, setGreeting] = useState('Good Evening');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [cooldownRemainingMs, setCooldownRemainingMs] = useState<number | null>(null);
   const [successMessage, setSuccessMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const successRedirectRef = useRef<number | null>(null);
@@ -37,6 +76,7 @@ export default function UpdatePassword2Page() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage('');
+    setCooldownRemainingMs(null);
     setSuccessMessage('');
 
     if (!newPassword) return setErrorMessage('New password are required.');
@@ -64,8 +104,12 @@ export default function UpdatePassword2Page() {
         },
         body: JSON.stringify({ newPassword, confirmPassword }),
       });
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string; code?: string; remainingMs?: number };
       if (!response.ok) {
+        if (result.code === 'PROFILE_PASSWORD_MONTHLY_LIMIT' && typeof result.remainingMs === 'number') {
+          setCooldownRemainingMs(result.remainingMs);
+          return;
+        }
         setErrorMessage(result.error || 'Password could not be updated. Please try again.');
         return;
       }
@@ -108,6 +152,7 @@ export default function UpdatePassword2Page() {
             <form onSubmit={handleSubmit} noValidate className="relative z-10 space-y-6 font-[family-name:var(--font-inter)]">
               <PasswordInput id="new-password-2" label="New Password" value={newPassword} onChange={setNewPassword} visible={showNewPassword} setVisible={setShowNewPassword} />
               <PasswordInput id="confirm-password-2" label="Confirm Password" value={confirmPassword} onChange={setConfirmPassword} visible={showConfirmPassword} setVisible={setShowConfirmPassword} />
+              {cooldownRemainingMs !== null && <div role="alert" className="rounded-xl border border-[#DC2626]/30 bg-[#DC2626]/10 p-4 text-xs font-semibold text-[#DC2626] backdrop-blur-md sm:text-sm">{formatCooldownMessage(cooldownRemainingMs, language)}</div>}
               {errorMessage && <div role="alert" className="flex items-center gap-2.5 rounded-xl border border-[#DC2626]/30 bg-[#DC2626]/10 p-4 text-xs font-semibold text-[#DC2626] backdrop-blur-md sm:text-sm"><svg aria-hidden="true" className="h-5 w-5 shrink-0 fill-current" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" /></svg><span><Text dynamic>{errorMessage}</Text></span></div>}
               <div className="pt-1"><button type="submit" disabled={isSubmitting || Boolean(successMessage)} className="w-full cursor-pointer rounded-xl bg-[#3B6FF5] px-5 py-4 text-sm font-extrabold tracking-wider text-white shadow-[0_8px_25px_rgba(59,111,245,0.4)] transition-all hover:bg-[#2B5CE5] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"><Text>CONFIRM</Text></button></div>
               {successMessage && <div role="status" className="flex items-center gap-2.5 rounded-xl border border-[#059669]/30 bg-[#059669]/10 p-3 text-xs font-semibold text-[#059669] backdrop-blur-md sm:p-4 sm:text-sm"><svg aria-hidden="true" className="h-5 w-5 shrink-0 fill-current" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg><span className="min-w-0 break-words"><Text dynamic>{successMessage}</Text></span></div>}

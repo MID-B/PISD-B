@@ -31,29 +31,46 @@ export default function ProfileContent() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile>({ name: '', department: '', position: '', email: '', phone: '' });
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     let active = true;
     void (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { if (active) setLoading(false); return; }
-      const { data } = await supabase.from('b2_register')
-        .select('full_name,email,phone,position_id,departement_id')
-        .eq('id', user.id).maybeSingle();
-      const [{ data: position }, { data: department }] = data
-        ? await Promise.all([
-            supabase.from('d3_positions').select('title').eq('id', data.position_id).maybeSingle(),
-            supabase.from('d3_departments').select('name').eq('id', data.departement_id).maybeSingle(),
-          ])
-        : [{ data: null }, { data: null }];
-      if (active) setProfile({
-        name: data?.full_name ?? user.user_metadata?.full_name ?? '',
-        department: department?.name ?? '',
-        position: (data?.position_id ? POSITION_LABELS_BY_ID[data.position_id] : undefined) ?? position?.title ?? '',
-        email: data?.email ?? user.email ?? '',
-        phone: data?.phone ?? '',
-      });
-      if (active) setLoading(false);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          if (active) setErrorMessage('Please log in to view your profile.');
+          return;
+        }
+        const response = await fetch('/api/profile', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: 'no-store',
+        });
+        const result = await response.json() as {
+          error?: string;
+          profile?: {
+            full_name: string | null;
+            email: string | null;
+            phone: string | null;
+            position_id: string | null;
+            position: string | null;
+            department: string | null;
+          };
+        };
+        if (!response.ok || !result.profile) throw new Error(result.error || 'Profile data could not be loaded.');
+        const data = result.profile;
+        if (active) setProfile({
+          name: data.full_name ?? '',
+          department: data.department ?? '',
+          position: (data.position_id ? POSITION_LABELS_BY_ID[data.position_id] : undefined) ?? data.position ?? '',
+          email: data.email ?? '',
+          phone: data.phone ?? '',
+        });
+      } catch (error) {
+        if (active) setErrorMessage(error instanceof Error ? error.message : 'Profile data could not be loaded.');
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
     return () => { active = false; };
   }, []);
@@ -65,6 +82,7 @@ export default function ProfileContent() {
 
   return <div className="h-full overflow-y-auto bg-[#f1f3fc] p-3 sm:p-5">
     <div className="mb-4 px-2 sm:px-3"><h1 className="text-2xl font-bold text-black sm:text-[28px]"><Text>Profil pengguna</Text></h1><p className="mt-1 text-sm text-gray-500"><Text>Seluruh data profil tidak bisa diubah kecuali kata sandi</Text></p></div>
+    {errorMessage && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</p>}
     <section className="grid grid-cols-1 rounded-xl bg-white p-5 shadow-sm sm:min-h-[470px] sm:grid-cols-[1fr_1fr] sm:p-6">
       <div className="flex flex-col items-center sm:hidden">
         <div className="grid size-28 place-items-center rounded-full border border-emerald-800/20 bg-[#d2e9df] text-6xl font-semibold text-emerald-800">{loading ? '...' : profile.name.trim().charAt(0).toUpperCase() || '•'}</div>
