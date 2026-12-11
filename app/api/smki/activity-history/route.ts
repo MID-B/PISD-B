@@ -98,7 +98,7 @@ export async function GET(request: Request) {
       `;
       const logins = await readNeonLogins(tx);
       return { profiles, activities, logins };
-    });
+    }, { maxWait: 10_000, timeout: 60_000 });
     return historyResponse(request, history, headers);
   } catch (error) {
     if (process.env.NODE_ENV === 'development') {

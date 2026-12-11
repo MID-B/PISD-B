@@ -37,9 +37,12 @@ export function getNeonDatabase() {
   return database;
 }
 
-export async function readNeon<T>(query: (transaction: Prisma.TransactionClient) => Promise<T>) {
+export async function readNeon<T>(
+  query: (transaction: Prisma.TransactionClient) => Promise<T>,
+  options: { maxWait?: number; timeout?: number } = {},
+) {
   return getNeonDatabase().$transaction(async (transaction) => {
     await transaction.$executeRaw`SET TRANSACTION READ ONLY`;
     return query(transaction);
-  });
+  }, options);
 }

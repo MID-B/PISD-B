@@ -316,6 +316,37 @@ export async function POST(request: Request) {
     }
     if (!updatedRegister) return responseError('Password could not be updated. Please try again.', 500, 'PASSWORD_UPDATE_FAILED');
 
+    // Supabase b2_register owns the password-sync trigger for auth.users.
+    // Keep the Aiven copy above in sync, then update Supabase so its trigger runs.
+    const { data: updatedSupabaseRegister, error: supabaseUpdateError } = await admin
+      .from('b2_register')
+      .update({ password: body.password })
+      .eq('id', authUser.id)
+      .eq('email', email)
+      .select('id')
+      .maybeSingle();
+    if (supabaseUpdateError || !updatedSupabaseRegister) {
+      console.error('Supabase password reset B2 update failed.', { code: supabaseUpdateError?.code });
+      // Best-effort rollback so the Aiven mirror does not stay ahead if the
+      // Supabase update (and its Auth trigger) was rejected.
+      try {
+        const rollbackRows = await database.$queryRaw<{ id: string }[]>`
+          UPDATE public.b2_register
+          SET password = ${register.password}
+          WHERE id = ${authUser.id}::uuid AND lower(email) = ${email}
+          RETURNING id
+        `;
+        if (!rollbackRows[0]) {
+          console.error('Aiven password rollback did not update the account.');
+        }
+      } catch (rollbackError) {
+        console.error('Aiven password rollback failed.', {
+          error: rollbackError instanceof Error ? rollbackError.name : 'unknown',
+        });
+      }
+      return responseError('Password could not be updated. Please try again.', 500, 'PASSWORD_UPDATE_FAILED');
+    }
+
     return Response.json({ ok: true });
   } catch {
     console.error('Password reset API configuration or Auth lookup failed.');
